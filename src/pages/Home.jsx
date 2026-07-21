@@ -1036,7 +1036,7 @@ export function Home() {
                   className="text-sm font-bold tracking-[0.15em] text-secondary uppercase"
                   style={{ textShadow: "0 1px 1px rgba(255,255,255,0.35), 0 -1px 2px rgba(0,0,0,0.7), 0 2px 4px rgba(0,0,0,0.45)" }}
                 >
-                  Karnataka's #1 Abacus Academy
+                  Indian Abacus - Srf
                 </span>
               </div>
 
