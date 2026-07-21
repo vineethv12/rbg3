@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "EAyS8lMt8KT1szcDjbXOS"
+uri = "file://attached_assets/exports/rabbi-global-academy-source.zip"
+type = "unspecified"
+title = "Rabbi Global Academy — Clean Source Code"
