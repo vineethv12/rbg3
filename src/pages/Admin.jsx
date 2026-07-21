@@ -1422,8 +1422,8 @@ export function Admin() {
       <header className="sticky top-0 z-40 bg-[#081b30]/80 backdrop-blur-xl border-b border-white/5">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 shadow-lg shadow-black/30 ring-1 ring-white/15">
-              <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-full w-full object-cover scale-[1.04]" />
+            <div className="w-14 h-14 flex-shrink-0">
+              <img src="/images/rabbi-logo-badge.webp" alt="Logo" className="h-full w-full object-contain drop-shadow-lg" />
             </div>
             <div>
               <h1 className="text-white font-bold text-base leading-tight tracking-tight">Rabbi Global Academy</h1>
