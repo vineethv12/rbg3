@@ -919,12 +919,13 @@ export function StudentDashboard() {
 
                 {/* Edit Modal */}
                 {showEditSection && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-[#0f1c2e] border border-white/10 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
-                      <div className="flex items-center justify-between p-6 border-b border-white/5">
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowEditSection(false)}>
+                    <div className="bg-[#0f1c2e] border border-white/10 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-between p-5 sm:p-6 border-b border-white/10 flex-shrink-0">
                         <h3 className="font-bold text-white text-lg tracking-wide">Edit Profile</h3>
-                        <button onClick={() => setShowEditSection(false)} className="h-8 w-8 rounded-full bg-white/5 flex items-center justify-center text-white/50 hover:text-white hover:bg-rose-500/20 hover:text-rose-400 transition-colors">
-                          <X className="h-4 w-4" />
+                        <button type="button" onClick={() => setShowEditSection(false)} aria-label="Close"
+                          className="h-10 w-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-400 transition-colors flex-shrink-0">
+                          <X className="h-5 w-5" />
                         </button>
                       </div>
                       

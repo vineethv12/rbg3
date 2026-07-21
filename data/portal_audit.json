@@ -529,5 +529,14 @@
     "target": "Ztest Center (ZTEST)",
     "detail": "Center and all of its students removed by admin",
     "created_at": "2026-07-21T13:17:24.578Z"
+  },
+  {
+    "id": 60,
+    "action": "student_profile_updated",
+    "actor_id": "RGA-NEW-TEST-02",
+    "actor_role": "student",
+    "target": "test (RGA-NEW-TEST-02)",
+    "detail": "No changes",
+    "created_at": "2026-07-21T13:40:38.584Z"
   }
 ]
