@@ -8,6 +8,7 @@ import {
   GraduationCap, Cake, Heart
 } from "lucide-react";
 import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx";
+import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
 
@@ -526,6 +527,29 @@ export function FranchiseDashboard() {
     finally { setReportSaving(false); }
   }
 
+  async function handleBulkReportSubmit({ report_date, reports }) {
+    setReportMsg({ type: "", text: "" });
+    if (!report_date) { setReportMsg({ type: "error", text: "Pick a date." }); return; }
+    if (reports.length === 0) { setReportMsg({ type: "error", text: "Select at least one student." }); return; }
+    setReportSaving(true);
+    try {
+      const res = await apiFetch("portal_reports_bulk.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report_date, reports }),
+      });
+      const errs = res.errors || [];
+      setReportMsg({
+        type: errs.length ? "error" : "success",
+        text: errs.length
+          ? `${res.saved} submitted, ${errs.length} failed: ${errs.join("; ")}`
+          : `${res.saved} report${res.saved !== 1 ? "s" : ""} submitted.`,
+      });
+      loadRecentReports();
+    } catch (err) { setReportMsg({ type: "error", text: err.message }); }
+    finally { setReportSaving(false); }
+  }
+
   // ── Videos ────────────────────────────────────────────────────────────────
   async function handleVideoUpload(e) {
     e.preventDefault();
@@ -932,20 +956,20 @@ export function FranchiseDashboard() {
               <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2">
                 {editReportId ? <><Pencil className="h-5 w-5 text-secondary" /> Edit Report</> : <><Plus className="h-5 w-5 text-secondary" /> Daily Class Report</>}
               </h2>
-              
+
+              {!editReportId ? (
+                <BulkReportTable
+                  students={students.filter(s => s.status === "active")}
+                  saving={reportSaving}
+                  onSubmit={handleBulkReportSubmit}
+                  alert={<Alert type={reportMsg.type} msg={reportMsg.text} />}
+                />
+              ) : (
               <form onSubmit={handleReportSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                  {!editReportId && (
-                    <div className="lg:col-span-2">
-                      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">Students <span className="text-secondary">*</span></label>
-                      <StudentMultiSelect students={students.filter(s => s.status === "active")} selected={rptSelectedStudents} onChange={setRptSelectedStudents} />
-                    </div>
-                  )}
-                  {editReportId && (
-                    <div className="lg:col-span-2">
-                      <TextField label="Student (Editing)" value={report.enrollment_no} disabled className="opacity-50" />
-                    </div>
-                  )}
+                  <div className="lg:col-span-2">
+                    <TextField label="Student (Editing)" value={report.enrollment_no} disabled className="opacity-50" />
+                  </div>
                   <TextField label="Date" type="date" value={report.report_date} onChange={e => setReport({ ...report, report_date: e.target.value })} required max={todayStr()} />
                   <SelectField label="Attendance" value={report.attendance} onChange={e => setReport({ ...report, attendance: e.target.value })} options={<><option value="present" className="bg-[#0f1c2e]">Present</option><option value="absent" className="bg-[#0f1c2e]">Absent</option></>} />
                 </div>
@@ -986,17 +1010,16 @@ export function FranchiseDashboard() {
 
                 <Alert type={reportMsg.type} msg={reportMsg.text} />
                 <div className="flex gap-3 pt-2">
-                  {editReportId && (
-                    <button type="button" onClick={cancelEditReport} className="px-6 py-3 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/5 font-medium transition-colors">
-                      Cancel
-                    </button>
-                  )}
+                  <button type="button" onClick={cancelEditReport} className="px-6 py-3 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/5 font-medium transition-colors">
+                    Cancel
+                  </button>
                   <button type="submit" disabled={reportSaving} className="flex-1 px-8 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60">
                     {reportSaving ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <ClipboardList className="h-5 w-5" />}
-                    {editReportId ? "Update Report" : "Submit Report"}
+                    Update Report
                   </button>
                 </div>
               </form>
+              )}
             </div>
 
             <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden">

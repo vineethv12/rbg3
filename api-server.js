@@ -1649,6 +1649,81 @@ app.post("/api/portal_reports.php", (req, res) => {
   res.json({ success: true, id });
 });
 
+// Bulk report submission: one call saves reports for many students at once.
+app.post("/api/portal_reports_bulk.php", (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) return;
+  if (claims.role !== "franchise" && claims.role !== "admin")
+    return res.status(403).json({ error: "Access denied" });
+
+  const body = req.body || {};
+  const center_id = claims.role === "admin"
+    ? (body.center_id || "").trim()
+    : claims.center_id;
+  if (!center_id) return res.status(400).json({ error: "center_id is required for admin" });
+
+  const report_date_raw = (body.report_date || "").trim();
+  if (!report_date_raw) return res.status(400).json({ error: "Report date is required" });
+  const report_date_dt = new Date(report_date_raw);
+  if (isNaN(report_date_dt)) return res.status(400).json({ error: "Invalid report date" });
+  const report_date = report_date_dt.toISOString().slice(0, 10);
+  if (report_date > new Date().toISOString().slice(0, 10))
+    return res.status(400).json({ error: "Report date cannot be in the future" });
+
+  const items = Array.isArray(body.reports) ? body.reports : [];
+  if (items.length === 0) return res.status(400).json({ error: "No reports to submit" });
+  if (items.length > 500) return res.status(400).json({ error: "Too many reports in one request" });
+
+  const students = readJson(PORTAL_STUDENTS_FILE, []);
+  const reports = readJson(PORTAL_REPORTS_FILE, []);
+  const existing = new Set(reports.filter(r => r.report_date === report_date).map(r => r.enrollment_no));
+
+  const saved = [];
+  const errors = [];
+  const seen = new Set();
+  for (const rawItem of items) {
+    const item = (rawItem && typeof rawItem === "object" && !Array.isArray(rawItem)) ? rawItem : {};
+    const enrollment_no = String(item.enrollment_no ?? "").trim();
+    if (!enrollment_no) { errors.push("Missing enrollment number"); continue; }
+    if (seen.has(enrollment_no)) { errors.push(`${enrollment_no}: duplicated in request`); continue; }
+    seen.add(enrollment_no);
+    if (!students.find(s => s.enrollment_no === enrollment_no && s.center_id === center_id)) {
+      errors.push(`${enrollment_no}: student not found in center`); continue;
+    }
+    if (existing.has(enrollment_no)) {
+      errors.push(`${enrollment_no}: report already exists for ${report_date}`); continue;
+    }
+    const attendance = (item.attendance || "present") === "absent" ? "absent" : "present";
+    const newReport = {
+      id: nextId(reports), enrollment_no, center_id, report_date, attendance,
+      sw_direct_view: clampInt(item.sw_direct_view ?? 0, 20),
+      sw_indirect_view: clampInt(item.sw_indirect_view ?? 0, 20),
+      sw_right_hand_writing: clampInt(item.sw_hand_writing ?? item.sw_right_hand_writing ?? 0, 20),
+      sw_left_hand_writing: clampInt(item.sw_left_hand_writing ?? 0, 20),
+      number_drop: clampInt(item.number_drop ?? 0, 999),
+      decimal_drop: clampInt(item.decimal_drop ?? 0, 999),
+      pagework_type: (item.pagework_type || "class") === "homework" ? "homework" : "class",
+      book_a_page: clampInt(item.book_a_page ?? 0, 100),
+      book_b_page: clampInt(item.book_b_page ?? 0, 100),
+      hw_book_a_page: clampInt(item.hw_book_a_page ?? 0, 100),
+      hw_book_b_page: clampInt(item.hw_book_b_page ?? 0, 100),
+      activity: (typeof item.activity === "string" || typeof item.activity === "number") ? String(item.activity).trim() : "",
+      created_at: new Date().toISOString(),
+    };
+    reports.push(newReport);
+    existing.add(enrollment_no);
+    saved.push(enrollment_no);
+  }
+
+  if (saved.length > 0) {
+    writeJson(PORTAL_REPORTS_FILE, reports);
+    auditLog("report_submitted", center_id, claims.role,
+      `Bulk (${report_date})`,
+      `${saved.length} report(s) submitted: ${saved.join(", ")}${errors.length ? ` | ${errors.length} failed` : ""}`);
+  }
+  res.json({ success: errors.length === 0, saved: saved.length, errors });
+});
+
 app.put("/api/portal_reports.php", (req, res) => {
   const claims = portalAuthOrAdmin(req, res);
   if (!claims) return;

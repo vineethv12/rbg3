@@ -11,6 +11,7 @@ import {
   Legend, ResponsiveContainer,
 } from "recharts";
 import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx";
+import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
 
@@ -825,6 +826,30 @@ export default function AdminStudentPortal() {
     finally { setReportSaving(false); }
   }
 
+  async function handleBulkReportSubmit({ report_date, reports }) {
+    setReportMsg({ type: "", text: "" });
+    if (!rptCenterSel) { setReportMsg({ type: "error", text: "Select a center." }); return; }
+    if (!report_date) { setReportMsg({ type: "error", text: "Pick a date." }); return; }
+    if (reports.length === 0) { setReportMsg({ type: "error", text: "Select at least one student." }); return; }
+    setReportSaving(true);
+    try {
+      const res = await adminFetch("portal_reports_bulk.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ report_date, center_id: rptCenterSel, reports }),
+      });
+      const errs = res.errors || [];
+      setReportMsg({
+        type: errs.length ? "error" : "success",
+        text: errs.length
+          ? `${res.saved} submitted, ${errs.length} failed: ${errs.join("; ")}`
+          : `${res.saved} report${res.saved !== 1 ? "s" : ""} submitted.`,
+      });
+      loadAllReports();
+    } catch (err) { setReportMsg({ type: "error", text: err.message }); }
+    finally { setReportSaving(false); }
+  }
+
   // Filtered report list
   const filteredReports = allReports.filter(r =>
     (!rptFilterCenter || r.center_id === rptFilterCenter) &&
@@ -1432,12 +1457,33 @@ export default function AdminStudentPortal() {
                 </button>
               )}
             </div>
+            {!editReportId ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Field label="Center" required>
+                    <select value={rptCenterSel} onChange={e => { setRptCenterSel(e.target.value); setRptSelectedStudents([]); setReport(p => ({ ...p, enrollment_no: "" })); }} className={selectCls}>
+                      <option value="" className="bg-gray-900">Select center…</option>
+                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                    </select>
+                  </Field>
+                </div>
+                {rptCenterSel ? (
+                  <BulkReportTable
+                    students={rptStudentsByCtr.filter(s => (s.status || "active") === "active")}
+                    saving={reportSaving}
+                    onSubmit={handleBulkReportSubmit}
+                    alert={<Alert type={reportMsg.type} msg={reportMsg.text} />}
+                  />
+                ) : (
+                  <p className="text-white/35 text-sm">Select a center to load its students and mark reports for all of them at once.</p>
+                )}
+              </div>
+            ) : (
             <form onSubmit={handleReportSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Center" required>
-                  <select value={rptCenterSel} onChange={e => { setRptCenterSel(e.target.value); setRptSelectedStudents([]); setReport(p => ({ ...p, enrollment_no: "" })); }} className={selectCls}>
-                    <option value="" className="bg-gray-900">Select center…</option>
-                    {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                  <select value={rptCenterSel} disabled className={`${selectCls} opacity-50`}>
+                    <option value={rptCenterSel} className="bg-gray-900">{centers.find(c => c.login_id === rptCenterSel)?.name || rptCenterSel}</option>
                   </select>
                 </Field>
                 <Field label="Date" required>
@@ -1446,30 +1492,13 @@ export default function AdminStudentPortal() {
                     className={`${inputCls} cursor-pointer`} />
                 </Field>
               </div>
-              {editReportId ? (
-                <div>
-                  <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1.5">Student</label>
-                  <p className="px-3 py-2.5 bg-white/5 border border-white/15 rounded-xl text-sm text-white/70">
-                    {rptStudentsByCtr.find(s => s.enrollment_no === report.enrollment_no)?.name || report.enrollment_no}
-                    <span className="text-white/40 ml-1 text-xs">({report.enrollment_no})</span>
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1.5">
-                    Students <span className="text-secondary">*</span>
-                    {rptSelectedStudents.length > 0 && <span className="ml-2 text-secondary font-bold normal-case">{rptSelectedStudents.length} selected</span>}
-                  </label>
-                  <StudentMultiSelect
-                    students={rptStudentsByCtr}
-                    selected={rptSelectedStudents}
-                    onChange={setRptSelectedStudents}
-                    disabled={!rptCenterSel}
-                    placeholder={rptCenterSel ? "Select students…" : "Select a center first"}
-                    emptyText="No students in this center"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1.5">Student</label>
+                <p className="px-3 py-2.5 bg-white/5 border border-white/15 rounded-xl text-sm text-white/70">
+                  {rptStudentsByCtr.find(s => s.enrollment_no === report.enrollment_no)?.name || report.enrollment_no}
+                  <span className="text-white/40 ml-1 text-xs">({report.enrollment_no})</span>
+                </p>
+              </div>
               <div>
                 <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1.5">Attendance</label>
                 <div className="flex gap-2">
@@ -1545,9 +1574,10 @@ export default function AdminStudentPortal() {
               <button type="submit" disabled={reportSaving}
                 className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
                 {reportSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                {reportSaving ? "Saving…" : editReportId ? "Update Report" : "Submit Report"}
+                {reportSaving ? "Saving…" : "Update Report"}
               </button>
             </form>
+            )}
           </div>
 
           {/* Reports list */}
