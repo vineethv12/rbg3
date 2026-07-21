@@ -711,8 +711,8 @@ export function FranchiseDashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link to="/" className="h-14 w-14 flex items-center justify-center flex-shrink-0">
-                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-14 w-14 object-contain drop-shadow-lg" />
+              <Link to="/" className="h-14 w-14 rounded-full overflow-hidden flex-shrink-0 shadow-lg shadow-black/30 ring-1 ring-white/15">
+                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-full w-full object-cover scale-[1.04]" />
               </Link>
               <div className="hidden sm:block">
                 <h1 className="font-bold text-white text-base leading-tight tracking-tight">Rabbi Global Academy</h1>
