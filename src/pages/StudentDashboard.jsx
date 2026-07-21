@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
 import SwProgressChart from "../components/shared/SwProgressChart";
 import {
@@ -918,8 +919,8 @@ export function StudentDashboard() {
                 </div>
 
                 {/* Edit Modal */}
-                {showEditSection && (
-                  <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowEditSection(false)}>
+                {showEditSection && createPortal(
+                  <div className="fixed inset-0 z-[100] flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowEditSection(false)}>
                     <div className="bg-[#0f1c2e] sm:border sm:border-white/10 sm:rounded-3xl w-full sm:max-w-lg overflow-hidden shadow-2xl h-full sm:h-auto sm:max-h-[85dvh] flex flex-col" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-white/10 flex-shrink-0 bg-[#0f1c2e]">
                         <h3 className="font-bold text-white text-base sm:text-lg tracking-wide">Edit Profile</h3>
@@ -984,7 +985,8 @@ export function StudentDashboard() {
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </div>,
+                  document.body
                 )}
               </div>
             )}
