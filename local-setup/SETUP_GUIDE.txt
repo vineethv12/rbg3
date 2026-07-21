@@ -1,0 +1,84 @@
+================================================================
+  RABBI GLOBAL ACADEMY — LOCAL SETUP GUIDE (VS Code + XAMPP)
+================================================================
+
+PREREQUISITES
+  - Node.js 18+ installed  (https://nodejs.org)
+  - XAMPP installed        (https://www.apachefriends.org)
+  - VS Code installed      (https://code.visualstudio.com)
+
+----------------------------------------------------------------
+STEP 1 — Place project in XAMPP htdocs
+----------------------------------------------------------------
+Copy the entire project folder into:
+  C:\xampp\htdocs\rabbi-global-academy\
+
+The folder structure should look like:
+  C:\xampp\htdocs\rabbi-global-academy\
+    ├── public\
+    │   ├── api\
+    │   ├── config.php
+    │   └── ...
+    ├── src\
+    ├── package.json
+    └── ...
+
+----------------------------------------------------------------
+STEP 2 — Replace config.php
+----------------------------------------------------------------
+Copy:   local-setup\config.local.php
+To:     public\config.php   (overwrite)
+
+Then open public\config.php and change:
+  ADMIN_PASSWORD  →  your chosen password
+  ADMIN_EMAIL     →  your email address
+
+----------------------------------------------------------------
+STEP 3 — Replace vite.config.js
+----------------------------------------------------------------
+Copy:   local-setup\vite.config.local.js
+To:     vite.config.js   (overwrite)
+
+----------------------------------------------------------------
+STEP 4 — Create the database
+----------------------------------------------------------------
+1. Start XAMPP — make sure Apache and MySQL are both running
+2. Open browser → http://localhost/phpmyadmin
+3. Click "New" in the left panel
+4. Create database named:  rabbi_academy
+   Collation: utf8mb4_general_ci
+5. Click on "rabbi_academy" database → go to SQL tab
+6. Copy the full contents of:  local-setup\database.sql
+7. Paste into the SQL tab → click Go
+
+----------------------------------------------------------------
+STEP 5 — Create upload folders
+----------------------------------------------------------------
+Create these two folders inside the project:
+  public\uploads\gallery\
+  public\uploads\home\
+
+(They will also be created automatically on first upload)
+
+----------------------------------------------------------------
+STEP 6 — Install dependencies and run
+----------------------------------------------------------------
+Open VS Code terminal in the project root and run:
+
+  npm install
+  npm run dev
+
+Then open:  http://localhost:5000
+Admin panel: http://localhost:5000/admin
+
+----------------------------------------------------------------
+CREDENTIALS (after setup)
+----------------------------------------------------------------
+Admin email:    whatever you set in config.php
+Admin password: whatever you set in config.php
+
+Default in config.local.php:
+  Email:    your@email.com
+  Password: Admin@123
+
+================================================================

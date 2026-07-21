@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "title": "sad",
+    "category": "News",
+    "date": "2026-07-07",
+    "summary": "asdas",
+    "body": "as",
+    "link_url": "",
+    "is_active": 1,
+    "image": "/uploads/news/news_1783447868511_3025f7a5.jpeg",
+    "created_at": "2026-07-07T18:11:08.795Z"
+  },
+  {
+    "id": 3,
+    "title": "sadas",
+    "category": "Update",
+    "date": "2026-07-07",
+    "summary": "d",
+    "body": "ada",
+    "link_url": "",
+    "is_active": 1,
+    "image": "",
+    "created_at": "2026-07-07T18:12:25.116Z"
+  },
+  {
+    "id": 4,
+    "title": "asd",
+    "category": "News",
+    "date": "2026-07-07",
+    "summary": "",
+    "body": "Nettie Stevens (July 7, 1861 – May 4, 1912) was an American geneticist who discovered sex chromosomes, which later became known as the X and Y chromosomes. Using observations of insect chromosomes, Stevens discovered that, in some species, chromosomes are different between the sexes and when chromosome segregation occurs in sperm formation; this difference leads to outcomes of female versus male progeny. Her discovery was the first time that observable differences of chromosomes could be linked to an observable difference in phenotype or physical attributes (i.e., whether an individual is male or female). Stevens was one of the first American women to be recognized for her contribution to science. Most of her research was completed at Bryn Mawr College, where she expanded the fields of genetics, cytology, and embryology. This photograph of Stevens was taken in the 1900s.",
+    "link_url": "",
+    "is_active": 1,
+    "image": "/uploads/news/news_1783447959010_ce8f2b0a.jpeg",
+    "created_at": "2026-07-07T18:12:39.224Z"
+  }
+]

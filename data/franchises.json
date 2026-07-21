@@ -1,0 +1,130 @@
+[
+  {
+    "id": 1,
+    "head": "Mrs. Thanuja K J",
+    "academy": "Thanuja Abacus Academy",
+    "area": "HSR Layout",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-04-stephen.png"
+  },
+  {
+    "id": 2,
+    "head": "Mrs. Dhanalakshmi",
+    "academy": "Tattva Academy",
+    "area": "Krishnarajapuram",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-17-extra.png"
+  },
+  {
+    "id": 3,
+    "head": "Mrs. Monisha T",
+    "academy": "Yana Academy",
+    "area": "Sahakar Nagar",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-13-ganesh.png"
+  },
+  {
+    "id": 4,
+    "head": "Mr. Stephen",
+    "academy": "Indian Abacus, Kalyan Nagar",
+    "area": "HRBR Layout",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-14-pavithra.png"
+  },
+  {
+    "id": 5,
+    "head": "Mrs. Varalakshmi",
+    "academy": "V J Educare",
+    "area": "Nijalingappa Layout",
+    "city": "Davangere",
+    "photo": "/images/franchises/f-05-varalakshmi.png"
+  },
+  {
+    "id": 6,
+    "head": "Ms. Arshiya Kowser",
+    "academy": "Indian Abacus Centre",
+    "area": "Shivakumar Swamy Layout",
+    "city": "Davangere",
+    "photo": "/images/franchises/f-07-vidhyaa.png"
+  },
+  {
+    "id": 7,
+    "head": "Mrs. Vidhyaa Venkat",
+    "academy": "Vidhyaa's Educational Academy",
+    "area": "Hoodi, Krishnarajapuram",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/vidhyaa-venkat.png"
+  },
+  {
+    "id": 8,
+    "head": "Mr. V Chandrashekhar",
+    "academy": "Hems QA Learnings",
+    "area": "Gayathri Nagar",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-15-kishore.png"
+  },
+  {
+    "id": 9,
+    "head": "Mrs. Afshan Anjum",
+    "academy": "S U Educational Academy",
+    "area": "Kaveri Nagar",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-02-dhanalakshmi.png"
+  },
+  {
+    "id": 10,
+    "head": "Mr. Srinivasa Gupta",
+    "academy": "Indian Abacus Centre",
+    "area": "New Town Yelahanka",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-08-chandrashekhar.png"
+  },
+  {
+    "id": 11,
+    "head": "Mrs. Shruthi M",
+    "academy": "Indian Abacus Centre",
+    "area": "B T M Layout",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-09-afshan.png"
+  },
+  {
+    "id": 12,
+    "head": "Ms. Priya Merline",
+    "academy": "Maverick Academy",
+    "area": "Bannerghatta",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-03-monisha.png"
+  },
+  {
+    "id": 13,
+    "head": "Mr. Ganesh Rao J",
+    "academy": "Shri Govardhan Academy",
+    "area": "Dinnur Main Road",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-10-srinivasa.png"
+  },
+  {
+    "id": 14,
+    "head": "Mrs. Pavithra K",
+    "academy": "Purna Academy",
+    "area": "M S Palya",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-11-shruthi.png"
+  },
+  {
+    "id": 15,
+    "head": "Mr. Kishore A",
+    "academy": "Sanskriti Academy",
+    "area": "Thindlu",
+    "city": "Bengaluru",
+    "photo": "/images/franchises/f-12-priya.png"
+  },
+  {
+    "id": 16,
+    "head": "Mrs. Kavitha R",
+    "academy": "Akshar EHPS",
+    "area": "TC Layout",
+    "city": "Davangere",
+    "photo": "/images/franchises/f-01-thanuja.png"
+  }
+]

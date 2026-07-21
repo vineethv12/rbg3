@@ -1,0 +1,398 @@
+[
+  {
+    "id": 1,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Demo Academy (RGA-DEMO)",
+    "detail": "Deleted by admin",
+    "created_at": "2026-06-24T07:58:42.279Z"
+  },
+  {
+    "id": 2,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Test Academy (RGA-TEST)",
+    "detail": "Deleted by admin",
+    "created_at": "2026-06-24T07:58:50.883Z"
+  },
+  {
+    "id": 3,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Test Academy (RGA-TEST2)",
+    "detail": "Deleted by admin",
+    "created_at": "2026-06-24T07:58:52.249Z"
+  },
+  {
+    "id": 4,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "new (RGA-NEW)",
+    "detail": "Deleted by admin",
+    "created_at": "2026-06-24T07:58:53.576Z"
+  },
+  {
+    "id": 5,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Verify Academy (RGA-VERIFY)",
+    "detail": "Deleted by admin",
+    "created_at": "2026-06-24T07:58:54.833Z"
+  },
+  {
+    "id": 6,
+    "action": "notification_sent",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "\"test\"",
+    "detail": "Scope: center_students, Center: RGA-NEW",
+    "created_at": "2026-06-24T07:59:53.781Z"
+  },
+  {
+    "id": 7,
+    "action": "report_submitted",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Attendance: present, Center: RGA-NEW",
+    "created_at": "2026-06-24T08:00:42.774Z"
+  },
+  {
+    "id": 8,
+    "action": "report_submitted",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Attendance: present, Center: RGA-NEW",
+    "created_at": "2026-06-24T08:01:15.320Z"
+  },
+  {
+    "id": 9,
+    "action": "report_updated",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Attendance: present",
+    "created_at": "2026-06-24T08:01:36.119Z"
+  },
+  {
+    "id": 10,
+    "action": "student_profile_updated",
+    "actor_id": "RGA-NEW-HARSHA-01",
+    "actor_role": "student",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Profile photo updated",
+    "created_at": "2026-06-24T08:16:50.245Z"
+  },
+  {
+    "id": 11,
+    "action": "report_submitted",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Attendance: absent, Center: RGA-NEW",
+    "created_at": "2026-06-24T08:24:40.541Z"
+  },
+  {
+    "id": 12,
+    "action": "notification_sent",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "\"asda\"",
+    "detail": "Scope: student, Center: RGA-NEW",
+    "created_at": "2026-06-24T08:26:24.246Z"
+  },
+  {
+    "id": 13,
+    "action": "student_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Priya Sharma (RGA-DEMO-PRIYA-01)",
+    "detail": "Center: RGA-DEMO",
+    "created_at": "2026-06-24T08:38:07.788Z"
+  },
+  {
+    "id": 14,
+    "action": "student_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Arjun Kumar (RGA-DEMO-ARJUN-01)",
+    "detail": "Center: RGA-DEMO",
+    "created_at": "2026-06-24T08:38:09.336Z"
+  },
+  {
+    "id": 15,
+    "action": "student_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Arjun Kumar (RGA-TEST-ARJUN-01)",
+    "detail": "Center: RGA-TEST",
+    "created_at": "2026-06-24T08:38:11.085Z"
+  },
+  {
+    "id": 16,
+    "action": "login",
+    "actor_id": "RGA-NEW-HARSHA-01",
+    "actor_role": "student",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Role: student",
+    "created_at": "2026-07-02T07:20:39.376Z"
+  },
+  {
+    "id": 17,
+    "action": "center_pw_reset",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "HSR Layout (RGA-HSR)",
+    "detail": "Password reset by admin",
+    "created_at": "2026-07-02T07:28:18.078Z"
+  },
+  {
+    "id": 18,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Email: —",
+    "created_at": "2026-07-02T07:28:36.860Z"
+  },
+  {
+    "id": 19,
+    "action": "login",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-02T07:28:43.479Z"
+  },
+  {
+    "id": 20,
+    "action": "student_created",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "etada (RGA-NEW-ETADA-01)",
+    "detail": "Level: Starter, Center: RGA-NEW",
+    "created_at": "2026-07-02T07:56:51.586Z"
+  },
+  {
+    "id": 21,
+    "action": "login",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-02T08:07:39.824Z"
+  },
+  {
+    "id": 22,
+    "action": "login",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-11T09:34:31.862Z"
+  },
+  {
+    "id": 23,
+    "action": "student_created",
+    "actor_id": "RGA-NEW",
+    "actor_role": "admin",
+    "target": "asdsa (1)",
+    "detail": "Level: Racer, Center: RGA-NEW",
+    "created_at": "2026-07-11T09:35:56.876Z"
+  },
+  {
+    "id": 24,
+    "action": "login",
+    "actor_id": "RGA-NEW-HARSHA-01",
+    "actor_role": "student",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Role: student",
+    "created_at": "2026-07-11T09:37:44.528Z"
+  },
+  {
+    "id": 25,
+    "action": "student_created",
+    "actor_id": "RGA-NEW",
+    "actor_role": "admin",
+    "target": "Testkid Kumar (RGA-NEW-TESTKID-02)",
+    "detail": "Level: Beginner, Center: RGA-NEW",
+    "created_at": "2026-07-11T09:49:31.618Z"
+  },
+  {
+    "id": 26,
+    "action": "student_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Testkid Kumar (RGA-NEW-TESTKID-02)",
+    "detail": "Center: RGA-NEW",
+    "created_at": "2026-07-11T09:49:31.803Z"
+  },
+  {
+    "id": 27,
+    "action": "report_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Center: RGA-NEW",
+    "created_at": "2026-07-11T09:55:32.011Z"
+  },
+  {
+    "id": 28,
+    "action": "report_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Center: RGA-NEW",
+    "created_at": "2026-07-11T09:55:33.320Z"
+  },
+  {
+    "id": 29,
+    "action": "report_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "RGA-NEW-HARSHA-01 (2026-06-24)",
+    "detail": "Center: RGA-NEW",
+    "created_at": "2026-07-11T09:55:35.262Z"
+  },
+  {
+    "id": 30,
+    "action": "student_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "asdsa (1)",
+    "detail": "Center: RGA-NEW",
+    "created_at": "2026-07-11T10:41:57.663Z"
+  },
+  {
+    "id": 31,
+    "action": "login",
+    "actor_id": "RGA-NEW-HARSHA-01",
+    "actor_role": "student",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Role: student",
+    "created_at": "2026-07-11T10:42:28.441Z"
+  },
+  {
+    "id": 32,
+    "action": "student_created",
+    "actor_id": "RGA-NEW",
+    "actor_role": "admin",
+    "target": "test (RGA-NEW-TEST-02)",
+    "detail": "Level: Riser, Center: RGA-NEW",
+    "created_at": "2026-07-11T11:05:48.250Z"
+  },
+  {
+    "id": 33,
+    "action": "login",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-11T11:16:27.790Z"
+  },
+  {
+    "id": 34,
+    "action": "center_pw_reset",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Arjun Kumar (RGA-TEST-ARJUN-01)",
+    "detail": "Password reset by admin",
+    "created_at": "2026-07-11T11:27:44.841Z"
+  },
+  {
+    "id": 35,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "test (RGA-TEST)",
+    "detail": "Email: —",
+    "created_at": "2026-07-11T11:29:28.357Z"
+  },
+  {
+    "id": 36,
+    "action": "center_pw_reset",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Password reset by admin",
+    "created_at": "2026-07-11T11:39:55.972Z"
+  },
+  {
+    "id": 37,
+    "action": "login",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "NEw (RGA-NEW)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-11T11:40:40.969Z"
+  },
+  {
+    "id": 38,
+    "action": "login",
+    "actor_id": "RGA-TEST",
+    "actor_role": "franchise",
+    "target": "test (RGA-TEST)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-11T12:18:09.850Z"
+  },
+  {
+    "id": 39,
+    "action": "report_submitted",
+    "actor_id": "RGA-TEST",
+    "actor_role": "franchise",
+    "target": "Bulk attendance (2026-07-11)",
+    "detail": "0 marked, 2 skipped",
+    "created_at": "2026-07-11T12:18:09.903Z"
+  },
+  {
+    "id": 40,
+    "action": "report_submitted",
+    "actor_id": "RGA-TEST",
+    "actor_role": "franchise",
+    "target": "Bulk attendance (2026-07-11)",
+    "detail": "0 marked, 1 skipped",
+    "created_at": "2026-07-11T12:18:09.918Z"
+  },
+  {
+    "id": 41,
+    "action": "report_submitted",
+    "actor_id": "RGA-NEW",
+    "actor_role": "franchise",
+    "target": "Bulk attendance (2026-07-11)",
+    "detail": "3 marked, 0 skipped",
+    "created_at": "2026-07-11T12:20:39.591Z"
+  },
+  {
+    "id": 42,
+    "action": "student_updated",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Level: \"Beginner\"→\"Starter\"",
+    "created_at": "2026-07-11T12:28:37.103Z"
+  },
+  {
+    "id": 43,
+    "action": "student_updated",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "harsha kumar (RGA-NEW-HARSHA-01)",
+    "detail": "Level: \"Starter\"→\"Beginner\"",
+    "created_at": "2026-07-11T12:28:46.369Z"
+  },
+  {
+    "id": 44,
+    "action": "report_submitted",
+    "actor_id": "RGA-NEW",
+    "actor_role": "admin",
+    "target": "RGA-NEW-HARSHA-01 (2026-07-09)",
+    "detail": "Attendance: present | DV: 0 | IV: 0 | R-Hand: 7 | L-Hand: 0 | CW: A0/B0 | HW: A0/B0",
+    "created_at": "2026-07-11T12:30:54.864Z"
+  }
+]

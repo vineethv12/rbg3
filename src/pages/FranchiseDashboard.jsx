@@ -1,0 +1,1298 @@
+import { useState, useEffect, useRef, Fragment } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import {
+  LogOut, Plus, Upload, Download, Users, CheckCircle, UserCheck,
+  Pencil, X, AlertCircle, Building2, Search, RefreshCw, ClipboardList,
+  Video, Bell, Trash2, Send, FileText, Image as ImageIcon, Eye, EyeOff, ChevronDown, ChevronUp,
+  MoreVertical, Calendar, LayoutGrid, Activity, BookOpen, MessageSquare,
+  GraduationCap, Cake, Heart
+} from "lucide-react";
+import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx";
+import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
+import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
+
+const API_BASE = "/api";
+
+function getToken() { return sessionStorage.getItem("rga_portal_token") || ""; }
+function getName()  { return sessionStorage.getItem("rga_portal_name")  || ""; }
+function getCenterId() { return sessionStorage.getItem("rga_portal_center_id") || ""; }
+
+async function apiFetch(path, opts = {}) {
+  const headers = { ...(opts.headers || {}), Authorization: `Bearer ${getToken()}` };
+  const res = await fetch(`${API_BASE}/${path}`, { ...opts, headers });
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch (_) {
+    if (text.trimStart().startsWith("<")) throw new Error("API server not responding — please try refreshing the page.");
+    throw new Error("Invalid server response");
+  }
+  if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+  return data;
+}
+
+const LEVELS = ["Beginner", "Starter", "Mover", "Riser", "Racer", "Flyer", "Achiever", "Star"];
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+const GENDERS = ["Male", "Female", "Other"];
+const STATUS_OPTIONS = ["active", "inactive", "completed"];
+const STATUS_COLORS = {
+  active:    "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  inactive:  "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  completed: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+};
+
+const BLANK_STUDENT = {
+  name: "", father_name: "", mother_contact: "", dob: "", mobile: "",
+  anniversary: "", email: "", address: "", blood_group: "", gender: "",
+  level: "", reg_no: "", parent_name: "", parent_contact: "", notes: "", status: "active",
+  password: "",
+};
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const SW_OPTS = Array.from({ length: 201 }, (_, i) => parseFloat((i * 0.1).toFixed(1)));
+const PAGE_OPTS = Array.from({ length: 100 }, (_, i) => i + 1);
+
+const BLANK_REPORT = {
+  enrollment_no: "", report_date: todayStr(), attendance: "present",
+  sw_direct_view: 0, sw_indirect_view: 0, sw_hand_writing: 0,
+  number_drop: 0, decimal_drop: 0,
+  book_a_page: 0, book_b_page: 0, hw_book_a_page: 0, hw_book_b_page: 0, activity: "",
+};
+
+function fmtDt(s) {
+  if (!s) return "—";
+  try { return new Date(s.replace(" ", "T")).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch { return s; }
+}
+
+function Alert({ type, msg }) {
+  if (!msg) return null;
+  const isSuccess = type === "success";
+  const s = isSuccess
+    ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+    : "bg-rose-500/10 border-rose-500/20 text-rose-400";
+  const Icon = isSuccess ? CheckCircle : AlertCircle;
+  return (
+    <div className={`flex items-start gap-3 p-4 rounded-xl border text-sm backdrop-blur-sm ${s}`}>
+      <Icon className="h-5 w-5 flex-shrink-0 mt-0.5" />
+      <span className="leading-relaxed">{msg}</span>
+    </div>
+  );
+}
+
+function ConfirmDeleteModal({ target, loading, onConfirm, onCancel }) {
+  if (!target) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/80 backdrop-blur-sm">
+      <div className="bg-[#0f1c2e] border border-rose-500/20 rounded-2xl p-6 max-w-sm w-full space-y-6 shadow-2xl shadow-rose-900/20">
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="h-14 w-14 rounded-full bg-rose-500/10 flex items-center justify-center flex-shrink-0 border border-rose-500/20">
+            <Trash2 className="h-7 w-7 text-rose-400" />
+          </div>
+          <div>
+            <h3 className="text-white font-bold text-xl tracking-tight">{target.title}</h3>
+            <p className="text-white/50 text-sm mt-1">{target.subtitle}</p>
+          </div>
+        </div>
+        <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3.5 space-y-2">
+          {target.rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between text-sm">
+              <span className="text-white/40">{label}</span>
+              <span className="text-white font-medium text-right max-w-[60%] truncate" title={value}>{value}</span>
+            </div>
+          ))}
+        </div>
+        <p className="flex items-start gap-2 text-rose-400/80 text-[13px] leading-snug bg-rose-500/5 border border-rose-500/10 rounded-xl px-3 py-3">
+          <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+          This action is permanent and cannot be undone.
+        </p>
+        <div className="flex gap-3 pt-2">
+          <button onClick={onCancel} disabled={loading}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/5 transition-colors text-sm font-medium disabled:opacity-50">
+            Cancel
+          </button>
+          <button onClick={onConfirm} disabled={loading}
+            className="flex-1 px-4 py-2.5 rounded-xl bg-rose-500 border border-rose-400 text-white hover:bg-rose-600 transition-all text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20 disabled:opacity-60">
+            {loading ? <span className="h-4 w-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {loading ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TextField({ label, value, onChange, type = "text", placeholder = "", required, max }) {
+  return (
+    <div>
+      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+        {label}{required && <span className="text-secondary ml-1">*</span>}
+      </label>
+      <input
+        type={type}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        max={max}
+        onClick={type === "date" ? e => { try { e.target.showPicker?.(); } catch(_) {} } : undefined}
+        className="w-full bg-[#081b30]/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-secondary/50 focus:ring-1 focus:ring-secondary/50 transition-all cursor-pointer hover:border-white/20"
+      />
+    </div>
+  );
+}
+
+function PasswordField({ label, value, onChange, required }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div>
+      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+        {label}{required && <span className="text-secondary ml-1">*</span>}
+      </label>
+      <div className="relative">
+        <input
+          type={show ? "text" : "password"}
+          value={value}
+          onChange={onChange}
+          className="w-full bg-[#081b30]/50 border border-white/10 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-secondary/50 focus:ring-1 focus:ring-secondary/50 transition-all hover:border-white/20"
+        />
+        <button type="button" onClick={() => setShow(v => !v)} tabIndex={-1}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-secondary transition-colors"
+          title={show ? "Hide password" : "Show password"}>
+          {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SelectField({ label, value, onChange, options, required }) {
+  return (
+    <div>
+      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+        {label}{required && <span className="text-secondary ml-1">*</span>}
+      </label>
+      <div className="relative">
+        <select
+          value={value}
+          onChange={onChange}
+          className="w-full bg-[#081b30]/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-secondary/50 focus:ring-1 focus:ring-secondary/50 transition-all appearance-none hover:border-white/20"
+        >
+          {options}
+        </select>
+        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40 pointer-events-none" />
+      </div>
+    </div>
+  );
+}
+
+export function FranchiseDashboard() {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("students");
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [fetchErr, setFetchErr] = useState("");
+  const [search, setSearch]     = useState("");
+
+  // Add / edit student
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm]         = useState(BLANK_STUDENT);
+  const [editEnroll, setEditEnroll] = useState("");
+  const [photoFile, setPhotoFile]   = useState(null);
+  const [waStudent, setWaStudent]   = useState(null);
+  const [historyStudent, setHistoryStudent] = useState(null);
+
+  // ── Level promotion ──
+  const [promoteStudent, setPromoteStudent] = useState(null);
+  const [promoteLevel, setPromoteLevel] = useState("");
+  const [promoteSaving, setPromoteSaving] = useState(false);
+  const [promoteErr, setPromoteErr] = useState("");
+
+  const [studVisible, setStudVisible] = useState(20);
+  const [rptVisible, setRptVisible]   = useState(20);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [editingStudentPhoto, setEditingStudentPhoto] = useState(null);
+  const [formLoading, setFormLoading] = useState(false);
+  const [formMsg, setFormMsg]   = useState({ type: "", text: "" });
+  const photoRef = useRef();
+
+  // Upload
+  const [uploadFile, setUploadFile]     = useState(null);
+  const [uploading, setUploading]       = useState(false);
+  const [uploadResult, setUploadResult] = useState(null);
+  const [uploadMsg, setUploadMsg]       = useState({ type: "", text: "" });
+  const fileRef = useRef();
+  const [deletingEnroll, setDeletingEnroll] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [videoDeleteTarget, setVideoDeleteTarget] = useState(null);
+  const [deletingVideoId, setDeletingVideoId] = useState(null);
+  const [localReadIds, setLocalReadIds] = useState(new Set());
+
+  // Reports
+  const [report, setReport]             = useState(BLANK_REPORT);
+  const [editReportId, setEditReportId] = useState(null);
+  const [reportSaving, setReportSaving] = useState(false);
+  const [reportMsg, setReportMsg]       = useState({ type: "", text: "" });
+  const [recentReports, setRecentReports] = useState([]);
+  const [viewReportId, setViewReportId] = useState(null);
+  const [rptStudentFilter, setRptStudentFilter] = useState("");
+  const [rptSelectedStudents, setRptSelectedStudents] = useState([]);
+
+  // Videos
+  const [videos, setVideos]       = useState([]);
+  const [vidTitle, setVidTitle]   = useState("");
+  const [vidFile, setVidFile]     = useState(null);
+  const [vidStudents, setVidStudents] = useState([]);
+  const [vidSaving, setVidSaving] = useState(false);
+  const [vidMsg, setVidMsg]       = useState({ type: "", text: "" });
+  const vidFileRef = useRef();
+
+  // Notifications
+  const [notifScope, setNotifScope] = useState("center_students");
+  const [notifStudent, setNotifStudent] = useState("");
+  const [notifTitle, setNotifTitle] = useState("");
+  const [notifMsg, setNotifMsg]   = useState("");
+  const [notifSending, setNotifSending] = useState(false);
+  const [notifResult, setNotifResult] = useState({ type: "", text: "" });
+  const [inbox, setInbox] = useState([]);
+  const [expandedNotifId, setExpandedNotifId] = useState(null);
+
+  useEffect(() => {
+    const role = sessionStorage.getItem("rga_portal_role");
+    if (!getToken() || role !== "franchise") { navigate("/portal/login"); return; }
+    loadStudents();
+    loadInbox();
+  }, []);
+
+  useEffect(() => {
+    if (tab === "reports") loadRecentReports();
+    if (tab === "videos") loadVideos();
+    if (tab === "notifications") loadInbox();
+  }, [tab]);
+
+  useEffect(() => { setStudVisible(20); }, [search]);
+  useEffect(() => { setRptVisible(20); }, [rptStudentFilter]);
+
+  async function loadStudents() {
+    setLoading(true); setFetchErr("");
+    try {
+      const data = await apiFetch("portal_students.php");
+      setStudents(Array.isArray(data) ? data : []);
+    } catch (err) { setFetchErr(err.message); }
+    finally { setLoading(false); }
+  }
+
+  async function loadRecentReports() {
+    try { setRecentReports(await apiFetch("portal_reports.php")); }
+    catch (_) { setRecentReports([]); }
+  }
+
+  async function loadVideos() {
+    try { setVideos(await apiFetch("portal_videos.php")); }
+    catch (_) { setVideos([]); }
+  }
+
+  async function loadInbox() {
+    try { setInbox(await apiFetch("portal_notifications.php")); }
+    catch (_) { setInbox([]); }
+  }
+
+  function logout() {
+    ["rga_portal_token","rga_portal_role","rga_portal_login_id","rga_portal_name","rga_portal_center_id"]
+      .forEach(k => sessionStorage.removeItem(k));
+    navigate("/portal/login");
+  }
+
+  // ── Add / Edit student ───────────────────────────────────────────────────
+  function openAdd() {
+    setEditEnroll(""); setForm(BLANK_STUDENT); setPhotoFile(null); setPhotoPreview(null); setEditingStudentPhoto(null);
+    setFormMsg({ type: "", text: "" }); setShowForm(true);
+    if (photoRef.current) photoRef.current.value = "";
+  }
+  function openEdit(s) {
+    setEditEnroll(s.enrollment_no);
+    setForm({
+      name: s.name || "", father_name: s.father_name || "", mother_contact: s.mother_contact || "",
+      dob: s.dob || "", mobile: s.mobile || "", anniversary: s.anniversary || "",
+      email: s.email || "", address: s.address || "", blood_group: s.blood_group || "",
+      gender: s.gender || "", level: s.level || "", reg_no: s.reg_no || "", parent_name: s.parent_name || "",
+      parent_contact: s.parent_contact || "", notes: s.notes || "", status: s.status || "active",
+    });
+    setPhotoFile(null); setPhotoPreview(null); setEditingStudentPhoto(s.photo || null);
+    setFormMsg({ type: "", text: "" }); setShowForm(true);
+    if (photoRef.current) photoRef.current.value = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+    setFormMsg({ type: "", text: "" });
+    const req = ["name","father_name","mother_contact","dob","mobile","address","blood_group","gender","level","reg_no", ...(editEnroll ? [] : ["password"])];
+    const labels = { name:"Name", father_name:"Father Name", mother_contact:"Mother Name", dob:"DOB", mobile:"Mobile", address:"Address", blood_group:"Blood Group", gender:"Gender", level:"Level", reg_no:"Student Registration Number", password:"Password" };
+    const missing = req.filter(k => !String(form[k] || "").trim()).map(k => labels[k]);
+    if (missing.length) { setFormMsg({ type: "error", text: "Required: " + missing.join(", ") }); return; }
+    if (!/^\d{10}$/.test(form.mobile.trim())) { setFormMsg({ type: "error", text: "Mobile must be a 10-digit number." }); return; }
+    if (form.dob && form.dob >= todayStr()) { setFormMsg({ type: "error", text: "Date of birth must be in the past." }); return; }
+
+    setFormLoading(true);
+    try {
+      const fd = new FormData();
+      Object.entries(form).forEach(([k, v]) => fd.append(k, v ?? ""));
+      if (editEnroll) fd.append("enrollment_no", editEnroll);
+      if (photoFile) fd.append("photo", photoFile);
+
+      const data = await apiFetch("portal_students.php", { method: "POST", body: fd });
+      if (editEnroll) {
+        setStudents(prev => prev.map(s => s.enrollment_no === editEnroll ? data.student : s));
+        setFormMsg({ type: "success", text: "Student updated." });
+      } else {
+        setStudents(prev => [data.student, ...prev]);
+        setFormMsg({ type: "success", text: `Added! Enrollment: ${data.enrollment_no}` });
+      }
+      setForm(BLANK_STUDENT); setPhotoFile(null); setEditEnroll("");
+      if (photoRef.current) photoRef.current.value = "";
+    } catch (err) { setFormMsg({ type: "error", text: err.message }); }
+    finally { setFormLoading(false); }
+  }
+
+  function handleDeleteStudent(enrollment_no, name, level) {
+    setDeleteTarget({
+      title: "Delete Student",
+      subtitle: "Are you sure you want to permanently remove this student?",
+      rows: [["Name", name], ["Enrollment No", enrollment_no], ["Level", level || "—"]],
+      enrollment_no,
+    });
+  }
+
+  async function executeDeleteStudent() {
+    if (!deleteTarget) return;
+    const { enrollment_no } = deleteTarget;
+    setDeletingEnroll(enrollment_no);
+    try {
+      await apiFetch("portal_students.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enrollment_no }),
+      });
+      setStudents(prev => prev.filter(s => s.enrollment_no !== enrollment_no));
+      setDeleteTarget(null);
+    } catch (err) { setDeleteTarget(null); setFormMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setDeletingEnroll(""); }
+  }
+
+  async function handlePromote() {
+    if (!promoteStudent || !promoteLevel) return;
+    setPromoteSaving(true); setPromoteErr("");
+    try {
+      await apiFetch("portal_students.php", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enrollment_no: promoteStudent.enrollment_no, level: promoteLevel }),
+      });
+      setStudents(prev => prev.map(s =>
+        s.enrollment_no === promoteStudent.enrollment_no ? { ...s, level: promoteLevel } : s));
+      setPromoteStudent(null);
+    } catch (err) { setPromoteErr(err.message); }
+    finally { setPromoteSaving(false); }
+  }
+
+  function upcomingCelebrations() {
+    const events = [];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    for (const s of students) {
+      if ((s.status || "active") !== "active") continue;
+      for (const [field, type] of [["dob", "Birthday"], ["anniversary", "Anniversary"]]) {
+        const raw = s[field];
+        if (!raw) continue;
+        const d = new Date(raw + "T00:00:00");
+        if (isNaN(d)) continue;
+        let next = new Date(today.getFullYear(), d.getMonth(), d.getDate());
+        if (next < today) next = new Date(today.getFullYear() + 1, d.getMonth(), d.getDate());
+        const diff = Math.round((next - today) / 86400000);
+        if (diff <= 7) events.push({ student: s, type, date: next, days: diff });
+      }
+    }
+    return events.sort((a, b) => a.days - b.days);
+  }
+
+  function handleExpandNotif(id) {
+    const opening = expandedNotifId !== id;
+    setExpandedNotifId(opening ? id : null);
+    if (opening && !localReadIds.has(id)) {
+      setLocalReadIds(prev => new Set([...prev, id]));
+      apiFetch("portal_notifications.php", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "mark_read", id }),
+      }).catch(() => {});
+    }
+  }
+
+  // ── Bulk upload ─────────────────────────────────────────────────────────
+  async function handleUpload() {
+    if (!uploadFile) { setUploadMsg({ type: "error", text: "Please select a file." }); return; }
+    setUploading(true); setUploadMsg({ type: "", text: "" }); setUploadResult(null);
+    const fd = new FormData();
+    fd.append("file", uploadFile);
+    try {
+      const data = await apiFetch("portal_students_upload.php", { method: "POST", body: fd });
+      setUploadResult(data);
+      setUploadMsg({ type: "success", text: `Done — ${data.added_count} added, ${data.skipped_count} skipped.` });
+      setUploadFile(null);
+      if (fileRef.current) fileRef.current.value = "";
+      await loadStudents();
+    } catch (err) { setUploadMsg({ type: "error", text: err.message }); }
+    finally { setUploading(false); }
+  }
+
+  async function downloadTemplate() {
+    try {
+      const res = await fetch(`${API_BASE}/portal_students_upload.php`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href = url; a.download = "student_upload_template.xlsx";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setUploadMsg({ type: "error", text: "Template download failed: " + err.message });
+    }
+  }
+
+  // ── Reports ───────────────────────────────────────────────────────────────
+  function openEditReport(r) {
+    setEditReportId(r.id);
+    setReport({
+      enrollment_no: r.enrollment_no,
+      report_date: r.report_date,
+      attendance: r.attendance,
+      sw_direct_view: r.sw_direct_view,
+      sw_indirect_view: r.sw_indirect_view,
+      sw_hand_writing: r.sw_hand_writing ?? r.sw_right_hand_writing ?? 0,
+      number_drop: r.number_drop,
+      decimal_drop: r.decimal_drop,
+      book_a_page: r.book_a_page ?? 0,
+      book_b_page: r.book_b_page ?? 0,
+      hw_book_a_page: r.hw_book_a_page ?? 0,
+      hw_book_b_page: r.hw_book_b_page ?? 0,
+      activity: r.activity || "",
+    });
+    setReportMsg({ type: "", text: "" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEditReport() {
+    setEditReportId(null);
+    setReport({ ...BLANK_REPORT });
+    setRptSelectedStudents([]);
+    setReportMsg({ type: "", text: "" });
+  }
+
+  async function handleReportSubmit(e) {
+    e.preventDefault();
+    setReportMsg({ type: "", text: "" });
+    if (!report.report_date) { setReportMsg({ type: "error", text: "Pick a date." }); return; }
+    setReportSaving(true);
+    try {
+      if (editReportId) {
+        const updated = await apiFetch("portal_reports.php", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: editReportId, ...report }),
+        });
+        setRecentReports(prev => prev.map(r => r.id === editReportId ? (updated.report || r) : r));
+        setReportMsg({ type: "success", text: "Report updated." });
+        setEditReportId(null);
+        setReport({ ...BLANK_REPORT });
+      } else {
+        if (rptSelectedStudents.length === 0) { setReportSaving(false); setReportMsg({ type: "error", text: "Select at least one student." }); return; }
+        let ok = 0; const errs = [];
+        for (const enNo of rptSelectedStudents) {
+          try {
+            await apiFetch("portal_reports.php", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...report, enrollment_no: enNo }),
+            });
+            ok++;
+          } catch (err) { errs.push(`${enNo}: ${err.message}`); }
+        }
+        setRptSelectedStudents([]);
+        setReport({ ...BLANK_REPORT });
+        setReportMsg({ type: errs.length ? "error" : "success", text: errs.length ? `${ok} submitted, ${errs.length} failed: ${errs.join("; ")}` : `${ok} report${ok !== 1 ? "s" : ""} submitted.` });
+      }
+      loadRecentReports();
+    } catch (err) { setReportMsg({ type: "error", text: err.message }); }
+    finally { setReportSaving(false); }
+  }
+
+  // ── Videos ────────────────────────────────────────────────────────────────
+  async function handleVideoUpload(e) {
+    e.preventDefault();
+    setVidMsg({ type: "", text: "" });
+    if (!vidFile) { setVidMsg({ type: "error", text: "Choose a video file." }); return; }
+    if (vidStudents.length === 0) { setVidMsg({ type: "error", text: "Select at least one student." }); return; }
+    setVidSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", vidFile);
+      fd.append("title", vidTitle);
+      fd.append("students", JSON.stringify(vidStudents));
+      await apiFetch("portal_videos.php", { method: "POST", body: fd });
+      setVidMsg({ type: "success", text: "Video uploaded — auto-deletes 3 days after upload." });
+      setVidTitle(""); setVidFile(null); setVidStudents([]);
+      if (vidFileRef.current) vidFileRef.current.value = "";
+      loadVideos();
+    } catch (err) { setVidMsg({ type: "error", text: err.message }); }
+    finally { setVidSaving(false); }
+  }
+  function handleDeleteVideo(id, title) {
+    setVideoDeleteTarget({
+      title: "Delete Video",
+      subtitle: "Are you sure you want to permanently remove this video?",
+      rows: [["Title", title || "Untitled"], ["ID", id]],
+      id,
+    });
+  }
+
+  async function executeDeleteVideo() {
+    if (!videoDeleteTarget) return;
+    const { id } = videoDeleteTarget;
+    setDeletingVideoId(id);
+    try {
+      await apiFetch("portal_videos.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      setVideos(prev => prev.filter(v => v.id !== id));
+      setVideoDeleteTarget(null);
+    } catch (err) { setVideoDeleteTarget(null); setVidMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setDeletingVideoId(null); }
+  }
+
+  // ── Notifications ───────────────────────────────────────────────────────────
+  async function handleNotifSend(e) {
+    e.preventDefault();
+    setNotifResult({ type: "", text: "" });
+    if (!notifMsg.trim()) { setNotifResult({ type: "error", text: "Enter a message." }); return; }
+    if (notifScope === "student" && !notifStudent) { setNotifResult({ type: "error", text: "Select a student." }); return; }
+    setNotifSending(true);
+    try {
+      await apiFetch("portal_notifications.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope: notifScope, target_enrollment_no: notifStudent,
+          title: notifTitle, message: notifMsg,
+        }),
+      });
+      setNotifResult({ type: "success", text: "Notification sent." });
+      setNotifTitle(""); setNotifMsg(""); setNotifStudent("");
+    } catch (err) { setNotifResult({ type: "error", text: err.message }); }
+    finally { setNotifSending(false); }
+  }
+
+  const filtered = students.filter(s =>
+    !search ||
+    s.name.toLowerCase().includes(search.toLowerCase()) ||
+    s.enrollment_no.toLowerCase().includes(search.toLowerCase()) ||
+    s.mobile?.includes(search)
+  );
+
+  const filteredRpts = recentReports.filter(r =>
+    !rptStudentFilter ||
+    r.student_name?.toLowerCase().includes(rptStudentFilter.toLowerCase()) ||
+    r.enrollment_no.toLowerCase().includes(rptStudentFilter.toLowerCase())
+  );
+
+  const TABS = [
+    { key: "students",      icon: Users,          label: "Students" },
+    { key: "reports",       icon: ClipboardList,  label: "Reports" },
+    { key: "videos",        icon: Video,          label: "Videos" },
+    { key: "notifications", icon: Bell,           label: "Inbox" },
+  ];
+
+  const unreadCount = inbox.filter(n => !n.is_read && !localReadIds.has(n.id)).length;
+
+  return (
+    <div className="min-h-screen bg-[#050f1d] text-white font-sans selection:bg-secondary/30 relative">
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-secondary/5 blur-[120px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#1e40af]/10 blur-[120px]" />
+      </div>
+
+      <header className="sticky top-0 z-40 bg-[#081b30]/80 backdrop-blur-xl border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="h-16 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Link to="/" className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden flex-shrink-0 border border-white/10">
+                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-8 w-8 object-contain" />
+              </Link>
+              <div className="hidden sm:block">
+                <h1 className="font-bold text-white text-base leading-tight tracking-tight">Rabbi Global Academy</h1>
+                <p className="text-[10px] text-white/50 uppercase tracking-widest font-semibold mt-0.5">Franchise Portal</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <div className="flex flex-col items-end mr-2">
+                <span className="text-sm font-semibold text-white">{getName()}</span>
+                <span className="text-[10px] text-secondary uppercase tracking-wider">{getCenterId() || "Center"}</span>
+              </div>
+              <div className="h-9 w-9 rounded-full bg-white/10 flex items-center justify-center border border-white/20 hidden sm:block">
+                <Building2 className="h-5 w-5 text-white/50" />
+              </div>
+              <div className="h-6 w-px bg-white/10 mx-1 hidden sm:block" />
+              <button onClick={logout} className="flex items-center justify-center h-9 w-9 rounded-full text-white/50 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Log out">
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <nav className="flex gap-2 pb-4 overflow-x-auto scrollbar-none">
+            {TABS.map(({ key, icon: Icon, label }) => (
+              <button key={key} onClick={() => setTab(key)}
+                className={`relative flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 whitespace-nowrap group ${
+                  tab === key ? "bg-white/10 text-white shadow-sm" : "text-white/50 hover:text-white hover:bg-white/5"
+                }`}>
+                <Icon className={`h-4 w-4 ${tab === key ? "text-secondary" : "text-white/40 group-hover:text-white/70"}`} />
+                {label}
+                {key === "notifications" && unreadCount > 0 && (
+                  <span className={`ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full text-[10px] font-bold px-1.5 ${
+                    tab === key ? "bg-secondary text-[#081b30]" : "bg-rose-500 text-white"
+                  }`}>
+                    {unreadCount}
+                  </span>
+                )}
+                {tab === key && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary rounded-full" />}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24">
+        {fetchErr && <Alert type="error" msg={fetchErr} />}
+
+        {/* ── STUDENTS ── */}
+        {tab === "students" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+              <h2 className="text-xl font-bold tracking-tight">Center Students</h2>
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                <button onClick={() => setShowForm(!showForm)}
+                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm font-medium hover:bg-white/10 transition-colors flex items-center gap-2 text-white">
+                  <Plus className="h-4 w-4 text-secondary" /> Add / Upload
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const events = upcomingCelebrations();
+              return events.length > 0 && (
+                <div className="bg-gradient-to-r from-secondary/10 to-transparent border border-secondary/20 rounded-2xl p-5">
+                  <h3 className="font-bold text-white flex items-center gap-2 mb-3">
+                    <Cake className="h-4 w-4 text-secondary" /> Upcoming Celebrations (next 7 days)
+                  </h3>
+                  <div className="flex flex-wrap gap-3">
+                    {events.map((ev, i) => (
+                      <div key={i} className="flex items-center gap-3 bg-[#0f1c2e]/80 border border-white/10 rounded-xl px-4 py-2.5">
+                        {ev.type === "Birthday"
+                          ? <Cake className="h-4 w-4 text-secondary flex-shrink-0" />
+                          : <Heart className="h-4 w-4 text-rose-400 flex-shrink-0" />}
+                        <div>
+                          <div className="text-sm font-semibold text-white">{ev.student.name}</div>
+                          <div className="text-xs text-white/50">
+                            {ev.type} · {ev.days === 0 ? "Today!" : ev.days === 1 ? "Tomorrow" : ev.date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                          </div>
+                        </div>
+                        {ev.student.mobile && (
+                          <a href={`https://wa.me/91${String(ev.student.mobile).replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                              ev.type === "Birthday"
+                                ? `Dear parent, Rabbi Global Academy wishes ${ev.student.name} a very Happy Birthday!`
+                                : `Dear parent, Rabbi Global Academy sends warm wishes to your family on your Anniversary!`)}`}
+                            target="_blank" rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg hover:bg-emerald-500/10 text-white/50 hover:text-emerald-400 transition-colors" title="Send wishes on WhatsApp">
+                            <MessageSquare className="h-4 w-4" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {showForm && (
+              <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="font-bold text-lg flex items-center gap-2">
+                    {editEnroll ? <><Pencil className="h-5 w-5 text-secondary" /> Edit Student</> : <><Plus className="h-5 w-5 text-secondary" /> Add New Student</>}
+                  </h3>
+                  <button onClick={() => setShowForm(false)} className="p-2 rounded-lg hover:bg-white/5 text-white/50 hover:text-white transition-colors">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {!editEnroll && (
+                  <div className="mb-8 p-5 bg-[#081b30]/50 border border-white/10 rounded-xl space-y-4">
+                    <h4 className="text-sm font-bold text-white flex items-center gap-2"><Upload className="h-4 w-4 text-secondary" /> Bulk Upload via Excel</h4>
+                    <div className="flex flex-wrap gap-4 items-center">
+                      <input type="file" ref={fileRef} accept=".xlsx,.xls" onChange={e => setUploadFile(e.target.files[0])}
+                        className="text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20 transition-all cursor-pointer" />
+                      <button onClick={handleUpload} disabled={uploading}
+                        className="px-5 py-2 bg-secondary text-[#081b30] font-bold rounded-lg hover:bg-secondary/90 transition-all disabled:opacity-60 text-sm flex items-center gap-2">
+                        {uploading ? <span className="h-4 w-4 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Upload className="h-4 w-4" />} Upload
+                      </button>
+                      <button type="button" onClick={downloadTemplate} className="px-5 py-2 border border-white/15 text-white/70 hover:text-white hover:bg-white/5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+                        <Download className="h-4 w-4" /> Template
+                      </button>
+                    </div>
+                    {uploadResult && (
+                      <div className="text-sm bg-[#081b30] border border-white/5 rounded-lg p-4 space-y-1">
+                        <p className="text-emerald-400 font-medium">Added: {uploadResult.added_count}</p>
+                        <p className="text-rose-400 font-medium">Skipped: {uploadResult.skipped_count}</p>
+                        {uploadResult.skipped_details?.length > 0 && (
+                          <div className="mt-2 text-xs text-white/50 max-h-32 overflow-y-auto pr-2 space-y-1">
+                            {uploadResult.skipped_details.map((s, i) => <p key={i}>• {s}</p>)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <Alert type={uploadMsg.type} msg={uploadMsg.text} />
+                  </div>
+                )}
+
+                <form onSubmit={handleFormSubmit} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <TextField label="Student Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
+                    <TextField label="Father's Name" value={form.father_name} onChange={e => setForm({ ...form, father_name: e.target.value })} required />
+                    <TextField label="Mother's Name" value={form.mother_contact} onChange={e => setForm({ ...form, mother_contact: e.target.value })} required />
+                    <TextField label="Mobile" type="tel" value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })} required />
+                    <TextField label="Date of Birth" type="date" value={form.dob} onChange={e => setForm({ ...form, dob: e.target.value })} max={todayStr()} required />
+                    <SelectField label="Gender" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{GENDERS.map(g => <option key={g} value={g} className="bg-[#0f1c2e]">{g}</option>)}</>} required />
+                    <SelectField label="Blood Group" value={form.blood_group} onChange={e => setForm({ ...form, blood_group: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{BLOOD_GROUPS.map(g => <option key={g} value={g} className="bg-[#0f1c2e]">{g}</option>)}</>} required />
+                    <SelectField label="Current Level" value={form.level} onChange={e => setForm({ ...form, level: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{LEVELS.map(l => <option key={l} value={l} className="bg-[#0f1c2e]">{l}</option>)}</>} required />
+                    <TextField label="Registration No." value={form.reg_no} onChange={e => setForm({ ...form, reg_no: e.target.value })} required />
+                    <TextField label="Anniversary" type="date" value={form.anniversary} onChange={e => setForm({ ...form, anniversary: e.target.value })} />
+                    <TextField label="Email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+                    {!editEnroll && <PasswordField label="Portal Password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required />}
+                    <SelectField label="Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} options={STATUS_OPTIONS.map(s => <option key={s} value={s} className="bg-[#0f1c2e] capitalize">{s}</option>)} required />
+                    
+                    <div className="md:col-span-2 lg:col-span-3">
+                      <TextField label="Address" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} required />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-2">Student Photo</label>
+                    <div className="flex items-center gap-4">
+                      {(photoPreview || editingStudentPhoto) ? (
+                        <img src={photoPreview || `/uploads/students/${editingStudentPhoto}`} alt="Preview" className="h-16 w-16 rounded-xl object-cover border border-white/10" />
+                      ) : (
+                        <div className="h-16 w-16 rounded-xl bg-[#081b30]/50 border border-white/10 flex items-center justify-center text-white/30">
+                          <ImageIcon className="h-6 w-6" />
+                        </div>
+                      )}
+                      <label className="px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm cursor-pointer transition-colors font-medium">
+                        Select Photo
+                        <input type="file" className="hidden" accept="image/*" ref={photoRef} onChange={e => {
+                          const f = e.target.files[0];
+                          if (f) { setPhotoFile(f); setPhotoPreview(URL.createObjectURL(f)); }
+                        }} />
+                      </label>
+                    </div>
+                  </div>
+
+                  <Alert type={formMsg.type} msg={formMsg.text} />
+                  
+                  <div className="flex justify-end pt-4 border-t border-white/10">
+                    <button type="submit" disabled={formLoading}
+                      className="px-8 py-3 bg-secondary text-[#081b30] font-bold rounded-xl hover:bg-secondary/90 transition-all shadow-lg shadow-secondary/20 disabled:opacity-60 flex items-center gap-2">
+                      {formLoading ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <UserCheck className="h-5 w-5" />}
+                      {editEnroll ? "Save Changes" : "Create Student"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden">
+              <div className="p-4 border-b border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div className="relative w-full sm:max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                  <input
+                    type="text"
+                    placeholder="Search by name, reg no, mobile…"
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-sm focus:outline-none focus:border-secondary/50 focus:ring-1 focus:ring-secondary/50 transition-all hover:border-white/20"
+                  />
+                </div>
+                <div className="text-sm text-white/50 font-medium">
+                  {filtered.length} student{filtered.length !== 1 ? 's' : ''}
+                </div>
+              </div>
+              
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm whitespace-nowrap">
+                  <thead className="bg-white/5 text-white/60 text-[11px] uppercase tracking-wider font-bold">
+                    <tr>
+                      <th className="px-5 py-4 first:rounded-tl-xl">Student Info</th>
+                      <th className="px-5 py-4">Contact</th>
+                      <th className="px-5 py-4">Level</th>
+                      <th className="px-5 py-4">Status</th>
+                      <th className="px-5 py-4 last:rounded-tr-xl">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {loading ? (
+                      <tr><td colSpan="5" className="text-center py-12 text-white/40 font-medium"><span className="inline-block h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mb-3"></span><br/>Loading students...</td></tr>
+                    ) : filtered.length === 0 ? (
+                      <tr><td colSpan="5" className="text-center py-12 text-white/40 font-medium">No students found.</td></tr>
+                    ) : (
+                      filtered.slice(0, studVisible).map(s => (
+                        <tr key={s.enrollment_no} className="hover:bg-white/[0.02] transition-colors group">
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              {s.photo ? (
+                                <img src={`/uploads/students/${s.photo}`} alt={s.name} className="h-10 w-10 rounded-full object-cover border border-white/10" />
+                              ) : (
+                                <div className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/40 font-bold">
+                                  {s.name.charAt(0)}
+                                </div>
+                              )}
+                              <div>
+                                <div className="font-bold text-white group-hover:text-secondary transition-colors">{s.name}</div>
+                                <div className="text-xs text-white/40 font-mono mt-0.5">{s.enrollment_no}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="text-white/80">{s.mobile}</div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-medium text-white/80">
+                              {s.level || "—"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide border ${STATUS_COLORS[s.status || "active"]}`}>
+                              {s.status || "active"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-start gap-1.5">
+                              <button onClick={() => setHistoryStudent(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-secondary/10 text-white/60 hover:text-secondary transition-colors" title="View report history">
+                                <ClipboardList className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">History</span>
+                              </button>
+                              <button onClick={() => { setPromoteStudent(s); setPromoteLevel(s.level || ""); setPromoteErr(""); }}
+                                className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-sky-500/10 text-white/60 hover:text-sky-400 transition-colors" title="Change level">
+                                <GraduationCap className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">Level</span>
+                              </button>
+                              <button onClick={() => openEdit(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors" title="Edit">
+                                <Pencil className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">Edit</span>
+                              </button>
+                              <button onClick={() => setWaStudent(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-emerald-500/10 text-white/60 hover:text-emerald-400 transition-colors" title="Message parent on WhatsApp">
+                                <MessageSquare className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">WhatsApp</span>
+                              </button>
+                              <button onClick={() => handleDeleteStudent(s.enrollment_no, s.name, s.level)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-rose-500/10 text-white/60 hover:text-rose-400 transition-colors" title="Delete">
+                                <Trash2 className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">Delete</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {filtered.length > studVisible && (
+                <div className="flex justify-center py-4 border-t border-white/5">
+                  <button onClick={() => setStudVisible(v => v + 20)}
+                    className="flex items-center gap-2 px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-sm font-semibold transition-all">
+                    <ChevronDown className="h-4 w-4" /> Load more ({filtered.length - studVisible} remaining)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── REPORTS ── */}
+        {tab === "reports" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
+              <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2">
+                {editReportId ? <><Pencil className="h-5 w-5 text-secondary" /> Edit Report</> : <><Plus className="h-5 w-5 text-secondary" /> Daily Class Report</>}
+              </h2>
+              
+              <form onSubmit={handleReportSubmit} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {!editReportId && (
+                    <div className="lg:col-span-2">
+                      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">Students <span className="text-secondary">*</span></label>
+                      <StudentMultiSelect students={students.filter(s => s.status === "active")} selected={rptSelectedStudents} onChange={setRptSelectedStudents} />
+                    </div>
+                  )}
+                  {editReportId && (
+                    <div className="lg:col-span-2">
+                      <TextField label="Student (Editing)" value={report.enrollment_no} disabled className="opacity-50" />
+                    </div>
+                  )}
+                  <TextField label="Date" type="date" value={report.report_date} onChange={e => setReport({ ...report, report_date: e.target.value })} required max={todayStr()} />
+                  <SelectField label="Attendance" value={report.attendance} onChange={e => setReport({ ...report, attendance: e.target.value })} options={<><option value="present" className="bg-[#0f1c2e]">Present</option><option value="absent" className="bg-[#0f1c2e]">Absent</option></>} />
+                </div>
+
+                {report.attendance === "present" && (
+                  <>
+                    <div className="p-5 bg-white/5 border border-white/10 rounded-xl space-y-5">
+                      <h3 className="font-bold text-sm flex items-center gap-2 text-white/80"><Activity className="h-4 w-4 text-secondary" /> Speed Writing</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        <SelectField label="Direct View" value={report.sw_direct_view} onChange={e => setReport({ ...report, sw_direct_view: e.target.value })} options={SW_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)} />
+                        <SelectField label="Indirect View" value={report.sw_indirect_view} onChange={e => setReport({ ...report, sw_indirect_view: e.target.value })} options={SW_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)} />
+                        <SelectField label="Hand Writing" value={report.sw_hand_writing} onChange={e => setReport({ ...report, sw_hand_writing: e.target.value })} options={SW_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)} />
+                      </div>
+                    </div>
+
+                    <div className="p-5 bg-white/5 border border-white/10 rounded-xl space-y-5">
+                      <h3 className="font-bold text-sm flex items-center gap-2 text-white/80"><BookOpen className="h-4 w-4 text-secondary" /> Book Pages</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <SelectField label="Classwork A" value={report.book_a_page} onChange={e => setReport({ ...report, book_a_page: e.target.value })} options={<><option value="0" className="bg-[#0f1c2e]">None</option>{PAGE_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)}</>} />
+                        <SelectField label="Classwork B" value={report.book_b_page} onChange={e => setReport({ ...report, book_b_page: e.target.value })} options={<><option value="0" className="bg-[#0f1c2e]">None</option>{PAGE_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)}</>} />
+                        <SelectField label="Homework A" value={report.hw_book_a_page} onChange={e => setReport({ ...report, hw_book_a_page: e.target.value })} options={<><option value="0" className="bg-[#0f1c2e]">None</option>{PAGE_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)}</>} />
+                        <SelectField label="Homework B" value={report.hw_book_b_page} onChange={e => setReport({ ...report, hw_book_b_page: e.target.value })} options={<><option value="0" className="bg-[#0f1c2e]">None</option>{PAGE_OPTS.map(o => <option key={o} value={o} className="bg-[#0f1c2e]">{o}</option>)}</>} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">Activity / Notes</label>
+                      <textarea
+                        value={report.activity}
+                        onChange={e => setReport({ ...report, activity: e.target.value })}
+                        placeholder="Any specific activities done today, observations, notes for the student..."
+                        rows={4}
+                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-white/25 focus:outline-none focus:border-secondary/50 transition-all resize-y"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <Alert type={reportMsg.type} msg={reportMsg.text} />
+                <div className="flex gap-3 pt-2">
+                  {editReportId && (
+                    <button type="button" onClick={cancelEditReport} className="px-6 py-3 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/5 font-medium transition-colors">
+                      Cancel
+                    </button>
+                  )}
+                  <button type="submit" disabled={reportSaving} className="flex-1 px-8 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60">
+                    {reportSaving ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <ClipboardList className="h-5 w-5" />}
+                    {editReportId ? "Update Report" : "Submit Report"}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden">
+              <div className="p-5 border-b border-white/10 flex items-center justify-between">
+                <h3 className="font-bold text-lg">Recent Reports</h3>
+                <div className="relative w-full max-w-xs hidden sm:block">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                  <input
+                    type="text"
+                    placeholder="Filter reports by student..."
+                    value={rptStudentFilter}
+                    onChange={e => setRptStudentFilter(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-secondary/50 transition-all"
+                  />
+                </div>
+              </div>
+              
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm whitespace-nowrap">
+                  <thead className="bg-white/5 text-white/60 text-[11px] uppercase tracking-wider font-bold">
+                    <tr>
+                      <th className="px-5 py-3">Student</th>
+                      <th className="px-5 py-3">Date</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">Speed (D/I/H)</th>
+                      <th className="px-5 py-3">Pages (CW/HW)</th>
+                      <th className="px-5 py-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {filteredRpts.slice(0, rptVisible).map(r => (
+                      <Fragment key={r.id}>
+                      <tr className="hover:bg-white/[0.02] transition-colors group">
+                        <td className="px-5 py-4">
+                          <div className="font-medium text-white">{r.student_name || r.enrollment_no}</div>
+                          <div className="text-xs text-white/40 font-mono mt-0.5">{r.enrollment_no}</div>
+                        </td>
+                        <td className="px-5 py-4 text-white/70">{fmtDt(r.report_date).split(',')[0]}</td>
+                        <td className="px-5 py-4 capitalize">
+                          <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide border ${r.attendance === "present" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-rose-500/10 text-rose-400 border-rose-500/20"}`}>{r.attendance}</span>
+                        </td>
+                        <td className="px-5 py-4 text-white/60 font-medium">
+                          {r.sw_direct_view} / {r.sw_indirect_view} / {r.sw_hand_writing ?? r.sw_right_hand_writing ?? 0}
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex flex-col gap-1 text-xs">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 w-fit">
+                              <b className="text-[10px] tracking-wider opacity-70">CW</b> A{r.book_a_page ?? 0} B{r.book_b_page ?? 0}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 w-fit">
+                              <b className="text-[10px] tracking-wider opacity-70">HW</b> A{r.hw_book_a_page ?? 0} B{r.hw_book_b_page ?? 0}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onClick={() => setViewReportId(viewReportId === r.id ? null : r.id)} className={`p-2 rounded-lg hover:bg-white/10 transition-colors ${viewReportId === r.id ? "text-secondary bg-white/10" : "text-white/60 hover:text-white"}`} title="View">
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => openEditReport(r)} className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors" title="Edit">
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {viewReportId === r.id && (
+                        <tr className="bg-white/[0.03]">
+                          <td colSpan="6" className="px-5 py-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                              {[
+                                { label: "Pagework Type", val: r.pagework_type || "—" },
+                                { label: "Direct View", val: r.sw_direct_view ?? 0 },
+                                { label: "Indirect View", val: r.sw_indirect_view ?? 0 },
+                                { label: "Right/Left Hand Writing", val: (r.sw_hand_writing ?? r.sw_right_hand_writing) ?? 0 },
+                              ].map(item => (
+                                <div key={item.label} className="bg-white/5 border border-white/10 rounded-lg p-3">
+                                  <p className="text-[10px] text-white/40 uppercase tracking-wider font-bold mb-1">{item.label}</p>
+                                  <p className="text-white font-medium">{item.val}</p>
+                                </div>
+                              ))}
+                            </div>
+                            {r.activity && (
+                              <div className="mt-3 bg-white/5 border border-white/10 rounded-lg p-3">
+                                <p className="text-[10px] text-white/40 uppercase tracking-wider font-bold mb-1">Activity</p>
+                                <p className="text-white/80 text-sm whitespace-pre-wrap">{r.activity}</p>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
+                    ))}
+                    {filteredRpts.length === 0 && (
+                      <tr><td colSpan="6" className="text-center py-12 text-white/40">No reports found.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {filteredRpts.length > rptVisible && (
+                <div className="flex justify-center py-4 border-t border-white/5">
+                  <button onClick={() => setRptVisible(v => v + 20)}
+                    className="flex items-center gap-2 px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-sm font-semibold transition-all">
+                    <ChevronDown className="h-4 w-4" /> Load more ({filteredRpts.length - rptVisible} remaining)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── VIDEOS ── */}
+        {tab === "videos" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
+              <h2 className="text-xl font-bold tracking-tight mb-2 flex items-center gap-2"><Video className="h-5 w-5 text-secondary" /> Upload Learning Video</h2>
+              <p className="text-white/50 text-sm mb-6">Videos are automatically deleted 3 days after upload.</p>
+              <form onSubmit={handleVideoUpload} className="space-y-6">
+                <TextField label="Video Title" value={vidTitle} onChange={e => setVidTitle(e.target.value)} placeholder="e.g. Abacus Level 1 — Lesson 3" required />
+                <div>
+                  <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-2">Video File <span className="text-secondary">*</span></label>
+                  <label className="flex flex-col items-center justify-center p-8 bg-white/5 hover:bg-white/10 border-2 border-dashed border-white/10 hover:border-secondary/50 rounded-xl transition-all cursor-pointer group">
+                    <div className="h-12 w-12 rounded-full bg-white/5 flex items-center justify-center mb-3 group-hover:bg-secondary/10 transition-colors">
+                      <Upload className="h-6 w-6 text-white/40 group-hover:text-secondary transition-colors" />
+                    </div>
+                    <span className="text-white font-medium mb-1">{vidFile ? vidFile.name : "Click to browse files"}</span>
+                    <span className="text-white/40 text-xs">MP4, WEBM, MOV (Max 50MB)</span>
+                    <input ref={vidFileRef} type="file" accept="video/*" className="hidden" onChange={e => setVidFile(e.target.files[0])} />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-2">Select Students <span className="text-secondary">*</span></label>
+                  <StudentMultiSelect students={students} selected={vidStudents} onChange={setVidStudents} placeholder="Search and select students..." />
+                </div>
+                <Alert type={vidMsg.type} msg={vidMsg.text} />
+                <button type="submit" disabled={vidSaving} className="px-8 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60 w-full sm:w-auto">
+                  {vidSaving ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Upload className="h-5 w-5" />}
+                  {vidSaving ? "Uploading..." : "Upload Video"}
+                </button>
+              </form>
+            </div>
+
+            <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm p-6">
+              <h3 className="font-bold text-lg mb-6">Active Videos</h3>
+              {videos.length === 0 ? (
+                <div className="text-center py-12 text-white/40">
+                  <Video className="h-10 w-10 mx-auto mb-3 opacity-20" />
+                  <p>No active videos uploaded.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {videos.map(v => (
+                    <div key={v.id} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:bg-white/[0.07] transition-colors relative group">
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="h-10 w-10 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
+                          <Video className="h-5 w-5" />
+                        </div>
+                        <button onClick={() => handleDeleteVideo(v.id, v.title)} className="p-2 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors opacity-0 group-hover:opacity-100">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <h4 className="font-bold text-white mb-2 line-clamp-2" title={v.title}>{v.title}</h4>
+                      <div className="space-y-1.5 text-xs text-white/50 mb-4">
+                        <p className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5" /> Uploaded {fmtDt(v.uploaded_at).split(',')[0]}</p>
+                        <p className="flex items-center gap-2 text-amber-400/70"><Activity className="h-3.5 w-3.5" /> Expires {fmtDt(v.expires_at).split(',')[0]}</p>
+                        <p className="flex items-center gap-2"><Users className="h-3.5 w-3.5" /> {v.students?.length ?? 0} students assigned</p>
+                      </div>
+                      <a href={v.url} target="_blank" rel="noreferrer" className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 text-white">
+                        <Eye className="h-4 w-4 text-secondary" /> View Video
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── NOTIFICATIONS ── */}
+        {tab === "notifications" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl h-fit sticky top-24">
+                <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2"><Send className="h-5 w-5 text-secondary" /> Send Notification</h2>
+                <form onSubmit={handleNotifSend} className="space-y-5">
+                  <SelectField label="Send To" value={notifScope} onChange={e => setNotifScope(e.target.value)}
+                    options={<><option value="center_students" className="bg-[#0f1c2e]">All my students</option><option value="student" className="bg-[#0f1c2e]">A specific student</option></>} />
+                  {notifScope === "student" && (
+                    <SelectField label="Student" value={notifStudent} onChange={e => setNotifStudent(e.target.value)}
+                      options={<><option value="" className="bg-[#0f1c2e]">Select student…</option>{students.map(s => <option key={s.enrollment_no} value={s.enrollment_no} className="bg-[#0f1c2e]">{s.name} ({s.enrollment_no})</option>)}</>} />
+                  )}
+                  <TextField label="Title (Optional)" value={notifTitle} onChange={e => setNotifTitle(e.target.value)} placeholder="e.g. Important Announcement" />
+                  <div>
+                    <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-2">Message <span className="text-secondary">*</span></label>
+                    <textarea value={notifMsg} onChange={e => setNotifMsg(e.target.value)} rows={4} placeholder="Type your message here..." required
+                      className="w-full bg-[#081b30]/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/20 focus:outline-none focus:border-secondary/50 focus:ring-1 focus:ring-secondary/50 transition-all hover:border-white/20 resize-none" />
+                  </div>
+                  <Alert type={notifResult.type} msg={notifResult.text} />
+                  <button type="submit" disabled={notifSending} className="w-full px-6 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60">
+                    {notifSending ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Send className="h-5 w-5" />}
+                    {notifSending ? "Sending..." : "Send Notification"}
+                  </button>
+                </form>
+              </div>
+
+              <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden flex flex-col">
+                <div className="p-6 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
+                  <h3 className="font-bold text-lg flex items-center gap-2">
+                    <Bell className="h-5 w-5 text-secondary" /> Inbox
+                    {unreadCount > 0 && <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">{unreadCount} New</span>}
+                  </h3>
+                  <button onClick={loadInbox} className="p-2 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
+                </div>
+                <div className="p-4 flex-1 overflow-y-auto max-h-[600px] space-y-3">
+                  {inbox.length === 0 ? (
+                    <div className="text-center py-20 text-white/30">
+                      <Bell className="h-12 w-12 mx-auto mb-4 opacity-20" />
+                      <p className="font-medium">No messages yet.</p>
+                    </div>
+                  ) : (
+                    inbox.map(n => {
+                      const isUnread = !n.is_read && !localReadIds.has(n.id);
+                      const isExpanded = expandedNotifId === n.id;
+                      return (
+                        <div key={n.id} className={`border rounded-xl transition-all duration-200 overflow-hidden ${isUnread ? "bg-white/[0.05] border-secondary/30 shadow-lg shadow-secondary/5" : "bg-white/[0.02] border-white/5 hover:border-white/10"}`}>
+                          <button onClick={() => handleExpandNotif(n.id)} className="w-full flex items-start gap-4 p-4 text-left">
+                            <div className="mt-1">
+                              {isUnread ? (
+                                <div className="h-2.5 w-2.5 rounded-full bg-secondary shadow-[0_0_8px_rgba(201,162,75,0.8)] animate-pulse" />
+                              ) : (
+                                <div className="h-2.5 w-2.5 rounded-full bg-white/10" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex justify-between items-start gap-4 mb-1">
+                                <h4 className={`font-bold truncate pr-4 ${isUnread ? "text-white" : "text-white/80"}`}>{n.title || "Message"}</h4>
+                                <span className="text-[10px] text-white/40 whitespace-nowrap font-medium flex-shrink-0">{fmtDt(n.created_at).split(',')[0]}</span>
+                              </div>
+                              <p className={`text-sm line-clamp-1 ${isUnread ? "text-white/70" : "text-white/50"}`}>{n.message}</p>
+                            </div>
+                            <div className="mt-1 flex-shrink-0 text-white/30">
+                              {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                            </div>
+                          </button>
+                          {isExpanded && (
+                            <div className="px-4 pb-4 pt-1 ml-10">
+                              <div className="h-px w-full bg-white/5 mb-4" />
+                              <p className="text-sm text-white/80 whitespace-pre-wrap leading-relaxed">{n.message}</p>
+                              <div className="mt-4 flex justify-between items-center text-[10px] text-white/30 font-medium">
+                                <span>Sent: {fmtDt(n.created_at)}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <ConfirmDeleteModal target={deleteTarget} loading={deletingEnroll !== ""} onConfirm={executeDeleteStudent} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDeleteModal target={videoDeleteTarget} loading={deletingVideoId !== null} onConfirm={executeDeleteVideo} onCancel={() => setVideoDeleteTarget(null)} />
+      <WhatsAppModal student={waStudent} onClose={() => setWaStudent(null)} />
+      {promoteStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => !promoteSaving && setPromoteStudent(null)}>
+          <div className="bg-[#0f1c2e] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-lg flex items-center gap-2"><GraduationCap className="h-5 w-5 text-secondary" /> Change Level</h3>
+              <button onClick={() => setPromoteStudent(null)} className="p-2 rounded-lg hover:bg-white/5 text-white/50 hover:text-white transition-colors"><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm text-white/60 mb-1">{promoteStudent.name}</p>
+            <p className="text-xs text-white/40 font-mono mb-4">{promoteStudent.enrollment_no} · current: <span className="text-white/70">{promoteStudent.level || "—"}</span></p>
+            <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-2">New Level</label>
+            <select value={promoteLevel} onChange={e => setPromoteLevel(e.target.value)}
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-secondary/50 mb-4">
+              <option value="" className="bg-[#0f1c2e]">Select…</option>
+              {LEVELS.map(l => <option key={l} value={l} className="bg-[#0f1c2e]">{l}</option>)}
+            </select>
+            {promoteErr && <p className="text-rose-400 text-sm mb-3">{promoteErr}</p>}
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setPromoteStudent(null)} className="px-4 py-2 rounded-xl border border-white/15 text-white/60 hover:text-white text-sm font-medium transition-colors">Cancel</button>
+              <button onClick={handlePromote} disabled={promoteSaving || !promoteLevel || promoteLevel === promoteStudent.level}
+                className="px-5 py-2 bg-secondary text-[#081b30] font-bold rounded-xl hover:bg-secondary/90 transition-all disabled:opacity-50 text-sm flex items-center gap-2">
+                {promoteSaving && <span className="h-4 w-4 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" />}
+                Save Level
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {historyStudent && <StudentHistoryModal student={historyStudent} onClose={() => setHistoryStudent(null)}
+        fetchReports={en => apiFetch(`portal_reports.php?enrollment_no=${encodeURIComponent(en)}`)} />}
+    </div>
+  );
+}

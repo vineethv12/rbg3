@@ -1,0 +1,26 @@
+[
+  {
+    "notification_id": 2,
+    "login_id": "RGA-TEST2-ARJUN-02"
+  },
+  {
+    "notification_id": 2,
+    "login_id": "RGA-NEW-HARSHA-01"
+  },
+  {
+    "notification_id": 3,
+    "login_id": "RGA-NEW-HARSHA-01"
+  },
+  {
+    "notification_id": 4,
+    "login_id": "RGA-NEW-HARSHA-01"
+  },
+  {
+    "notification_id": 5,
+    "login_id": "RGA-NEW-HARSHA-01"
+  },
+  {
+    "notification_id": 6,
+    "login_id": "RGA-NEW-HARSHA-01"
+  }
+]
