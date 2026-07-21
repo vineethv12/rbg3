@@ -919,17 +919,17 @@ export function StudentDashboard() {
 
                 {/* Edit Modal */}
                 {showEditSection && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowEditSection(false)}>
-                    <div className="bg-[#0f1c2e] border border-white/10 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-between p-5 sm:p-6 border-b border-white/10 flex-shrink-0">
-                        <h3 className="font-bold text-white text-lg tracking-wide">Edit Profile</h3>
+                  <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050f1d]/90 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowEditSection(false)}>
+                    <div className="bg-[#0f1c2e] sm:border sm:border-white/10 sm:rounded-3xl w-full sm:max-w-lg overflow-hidden shadow-2xl h-full sm:h-auto sm:max-h-[85dvh] flex flex-col" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-white/10 flex-shrink-0 bg-[#0f1c2e]">
+                        <h3 className="font-bold text-white text-base sm:text-lg tracking-wide">Edit Profile</h3>
                         <button type="button" onClick={() => setShowEditSection(false)} aria-label="Close"
                           className="h-10 w-10 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-400 transition-colors flex-shrink-0">
                           <X className="h-5 w-5" />
                         </button>
                       </div>
                       
-                      <div className="p-6 overflow-y-auto custom-scrollbar">
+                      <div className="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 min-h-0">
                         {editMsg.text && <div className="mb-6"><Alert type={editMsg.type} msg={editMsg.text} /></div>}
                         
                         <form id="editForm" onSubmit={handleSelfUpdate} className="space-y-5">
@@ -978,7 +978,7 @@ export function StudentDashboard() {
                         </form>
                       </div>
                       
-                      <div className="p-6 border-t border-white/5 bg-black/10">
+                      <div className="p-4 sm:p-6 border-t border-white/10 bg-[#0c1727] flex-shrink-0" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
                         <button form="editForm" type="submit" disabled={editLoading} className="w-full bg-secondary text-[#0f2342] font-bold py-3 rounded-xl transition-transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-70 disabled:hover:scale-100">
                           {editLoading ? <span className="h-5 w-5 border-2 border-[#0f2342]/30 border-t-[#0f2342] rounded-full animate-spin" /> : "Save Changes"}
                         </button>
