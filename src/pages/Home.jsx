@@ -1031,8 +1031,11 @@ export function Home() {
 
               {/* Badge */}
               <div className="inline-flex items-center gap-3 px-6 py-3 rounded-full bg-secondary/15 border border-secondary/30 mb-6">
-                <span className="w-3 h-3 rounded-full animate-pulse bg-[#ffffff]" />
-                <span className="text-sm font-semibold tracking-[0.15em] text-[#ffffff]">
+                <span className="w-3 h-3 rounded-full animate-pulse bg-secondary" />
+                <span
+                  className="text-sm font-bold tracking-[0.15em] text-secondary uppercase"
+                  style={{ textShadow: "0 1px 1px rgba(255,255,255,0.35), 0 -1px 2px rgba(0,0,0,0.7), 0 2px 4px rgba(0,0,0,0.45)" }}
+                >
                   Karnataka's #1 Abacus Academy
                 </span>
               </div>
