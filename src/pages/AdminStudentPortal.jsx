@@ -488,6 +488,8 @@ export default function AdminStudentPortal() {
   const [rptHasMore, setRptHasMore] = useState(false);
   const [rptFilterCenter, setRptFilterCenter] = useState("");
   const [rptFilterEnroll, setRptFilterEnroll] = useState("");
+  const [rptFilterFrom, setRptFilterFrom] = useState("");
+  const [rptFilterTo, setRptFilterTo] = useState("");
   const [activeStudent, setActiveStudent] = useState(null);
   const [viewReportId, setViewReportId] = useState(null);
   const [rptSelectedStudents, setRptSelectedStudents] = useState([]);
@@ -853,7 +855,9 @@ export default function AdminStudentPortal() {
   // Filtered report list
   const filteredReports = allReports.filter(r =>
     (!rptFilterCenter || r.center_id === rptFilterCenter) &&
-    (!rptFilterEnroll || r.enrollment_no === rptFilterEnroll || (r.student_name || "").toLowerCase().includes(rptFilterEnroll.toLowerCase()))
+    (!rptFilterEnroll || r.enrollment_no === rptFilterEnroll || (r.student_name || "").toLowerCase().includes(rptFilterEnroll.toLowerCase())) &&
+    (!rptFilterFrom || (r.report_date || "") >= rptFilterFrom) &&
+    (!rptFilterTo || (r.report_date || "") <= rptFilterTo)
   );
 
 
@@ -1592,6 +1596,21 @@ export default function AdminStudentPortal() {
                 </select>
                 <input value={rptFilterEnroll} onChange={e => setRptFilterEnroll(e.target.value)} placeholder="Search student…"
                   className="bg-white/5 border border-white/15 rounded-xl px-3 py-1.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-secondary/50 w-36" />
+                <div className="flex items-center gap-1.5">
+                  <input type="date" value={rptFilterFrom} max={rptFilterTo || undefined} onChange={e => setRptFilterFrom(e.target.value)}
+                    title="Show reports from this date"
+                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                  <span className="text-white/30 text-xs">to</span>
+                  <input type="date" value={rptFilterTo} min={rptFilterFrom || undefined} onChange={e => setRptFilterTo(e.target.value)}
+                    title="Show reports up to this date"
+                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                </div>
+                {(rptFilterFrom || rptFilterTo) && (
+                  <button onClick={() => { setRptFilterFrom(""); setRptFilterTo(""); }}
+                    className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/15 text-white/60 hover:text-white text-xs font-semibold transition-colors">
+                    Clear dates
+                  </button>
+                )}
                 <button onClick={exportReportsCsv} disabled={exporting === "reports"}
                   className="flex items-center gap-2 bg-white/5 border border-white/15 text-white/70 hover:text-white font-semibold px-3 py-2 rounded-xl text-xs hover:border-white/30 transition-all disabled:opacity-50">
                   {exporting === "reports" ? <span className="h-3.5 w-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Download className="h-3.5 w-3.5" />}

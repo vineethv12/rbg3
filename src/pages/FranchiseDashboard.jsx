@@ -235,6 +235,8 @@ export function FranchiseDashboard() {
   const [recentReports, setRecentReports] = useState([]);
   const [viewReportId, setViewReportId] = useState(null);
   const [rptStudentFilter, setRptStudentFilter] = useState("");
+  const [rptDateFrom, setRptDateFrom] = useState("");
+  const [rptDateTo, setRptDateTo] = useState("");
   const [rptSelectedStudents, setRptSelectedStudents] = useState([]);
 
   // Videos
@@ -270,7 +272,7 @@ export function FranchiseDashboard() {
   }, [tab]);
 
   useEffect(() => { setStudVisible(20); }, [search]);
-  useEffect(() => { setRptVisible(20); }, [rptStudentFilter]);
+  useEffect(() => { setRptVisible(20); }, [rptStudentFilter, rptDateFrom, rptDateTo]);
 
   async function loadStudents() {
     setLoading(true); setFetchErr("");
@@ -625,9 +627,11 @@ export function FranchiseDashboard() {
   );
 
   const filteredRpts = recentReports.filter(r =>
-    !rptStudentFilter ||
-    r.student_name?.toLowerCase().includes(rptStudentFilter.toLowerCase()) ||
-    r.enrollment_no.toLowerCase().includes(rptStudentFilter.toLowerCase())
+    (!rptStudentFilter ||
+      r.student_name?.toLowerCase().includes(rptStudentFilter.toLowerCase()) ||
+      r.enrollment_no.toLowerCase().includes(rptStudentFilter.toLowerCase())) &&
+    (!rptDateFrom || (r.report_date || "") >= rptDateFrom) &&
+    (!rptDateTo || (r.report_date || "") <= rptDateTo)
   );
 
   const TABS = [
@@ -1023,17 +1027,34 @@ export function FranchiseDashboard() {
             </div>
 
             <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden">
-              <div className="p-5 border-b border-white/10 flex items-center justify-between">
+              <div className="p-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-bold text-lg">Recent Reports</h3>
-                <div className="relative w-full max-w-xs hidden sm:block">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
-                  <input
-                    type="text"
-                    placeholder="Filter reports by student..."
-                    value={rptStudentFilter}
-                    onChange={e => setRptStudentFilter(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-secondary/50 transition-all"
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-56">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                    <input
+                      type="text"
+                      placeholder="Filter by student..."
+                      value={rptStudentFilter}
+                      onChange={e => setRptStudentFilter(e.target.value)}
+                      className="w-full pl-9 pr-4 py-2 bg-white/5 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-secondary/50 transition-all"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input type="date" value={rptDateFrom} max={rptDateTo || undefined} onChange={e => setRptDateFrom(e.target.value)}
+                      title="Show reports from this date"
+                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                    <span className="text-white/30 text-xs">to</span>
+                    <input type="date" value={rptDateTo} min={rptDateFrom || undefined} onChange={e => setRptDateTo(e.target.value)}
+                      title="Show reports up to this date"
+                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                  </div>
+                  {(rptDateFrom || rptDateTo || rptStudentFilter) && (
+                    <button onClick={() => { setRptDateFrom(""); setRptDateTo(""); setRptStudentFilter(""); }}
+                      className="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-white/60 hover:text-white text-xs font-semibold transition-colors">
+                      Clear
+                    </button>
+                  )}
                 </div>
               </div>
               
