@@ -122,7 +122,8 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
       <div>
         <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">Class Date</label>
         <input type="date" value={date} max={todayStr()} onChange={e => setDate(e.target.value)} required
-          className="px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-secondary/60 [color-scheme:dark]" />
+          onClick={e => { try { e.target.showPicker?.(); } catch(_) {} }}
+          className="px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-secondary/60 [color-scheme:dark] cursor-pointer" />
       </div>
       <div className="flex-1 min-w-[200px]">
         <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider mb-1.5">Find a Student</label>

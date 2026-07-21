@@ -1598,12 +1598,14 @@ export default function AdminStudentPortal() {
                   className="bg-white/5 border border-white/15 rounded-xl px-3 py-1.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-secondary/50 w-36" />
                 <div className="flex items-center gap-1.5">
                   <input type="date" value={rptFilterFrom} max={rptFilterTo || undefined} onChange={e => setRptFilterFrom(e.target.value)}
+                    onClick={e => { try { e.target.showPicker?.(); } catch(_) {} }}
                     title="Show reports from this date"
-                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark] cursor-pointer" />
                   <span className="text-white/30 text-xs">to</span>
                   <input type="date" value={rptFilterTo} min={rptFilterFrom || undefined} onChange={e => setRptFilterTo(e.target.value)}
+                    onClick={e => { try { e.target.showPicker?.(); } catch(_) {} }}
                     title="Show reports up to this date"
-                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                    className="bg-white/5 border border-white/15 rounded-xl px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark] cursor-pointer" />
                 </div>
                 {(rptFilterFrom || rptFilterTo) && (
                   <button onClick={() => { setRptFilterFrom(""); setRptFilterTo(""); }}

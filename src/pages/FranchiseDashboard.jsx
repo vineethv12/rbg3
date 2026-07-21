@@ -234,6 +234,7 @@ export function FranchiseDashboard() {
   const [reportMsg, setReportMsg]       = useState({ type: "", text: "" });
   const [recentReports, setRecentReports] = useState([]);
   const [viewReportId, setViewReportId] = useState(null);
+  const [deletingReportId, setDeletingReportId] = useState(null);
   const [rptStudentFilter, setRptStudentFilter] = useState("");
   const [rptDateFrom, setRptDateFrom] = useState("");
   const [rptDateTo, setRptDateTo] = useState("");
@@ -358,11 +359,39 @@ export function FranchiseDashboard() {
 
   function handleDeleteStudent(enrollment_no, name, level) {
     setDeleteTarget({
+      type: "student",
       title: "Delete Student",
       subtitle: "Are you sure you want to permanently remove this student?",
       rows: [["Name", name], ["Enrollment No", enrollment_no], ["Level", level || "—"]],
       enrollment_no,
     });
+  }
+
+  function askDeleteReport(r) {
+    setDeleteTarget({
+      type: "report",
+      title: "Delete Report",
+      subtitle: "Permanently remove this student report.",
+      rows: [["Student", r.student_name || r.enrollment_no], ["Date", r.report_date]],
+      report_id: r.id,
+    });
+  }
+
+  async function executeDeleteReport() {
+    if (!deleteTarget?.report_id) return;
+    const id = deleteTarget.report_id;
+    setDeletingReportId(id);
+    try {
+      await apiFetch("portal_reports.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      setRecentReports(prev => prev.filter(r => r.id !== id));
+      if (viewReportId === id) setViewReportId(null);
+      setDeleteTarget(null);
+    } catch (err) { setDeleteTarget(null); setReportMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setDeletingReportId(null); }
   }
 
   async function executeDeleteStudent() {
@@ -1042,12 +1071,14 @@ export function FranchiseDashboard() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input type="date" value={rptDateFrom} max={rptDateTo || undefined} onChange={e => setRptDateFrom(e.target.value)}
+                      onClick={e => { try { e.target.showPicker?.(); } catch(_) {} }}
                       title="Show reports from this date"
-                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark] cursor-pointer" />
                     <span className="text-white/30 text-xs">to</span>
                     <input type="date" value={rptDateTo} min={rptDateFrom || undefined} onChange={e => setRptDateTo(e.target.value)}
+                      onClick={e => { try { e.target.showPicker?.(); } catch(_) {} }}
                       title="Show reports up to this date"
-                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark]" />
+                      className="px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-secondary/50 [color-scheme:dark] cursor-pointer" />
                   </div>
                   {(rptDateFrom || rptDateTo || rptStudentFilter) && (
                     <button onClick={() => { setRptDateFrom(""); setRptDateTo(""); setRptStudentFilter(""); }}
@@ -1067,6 +1098,7 @@ export function FranchiseDashboard() {
                       <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3">Speed (D/I/H)</th>
                       <th className="px-5 py-3">Pages (CW/HW)</th>
+                      <th className="px-5 py-3 hidden md:table-cell">Submitted</th>
                       <th className="px-5 py-3">Actions</th>
                     </tr>
                   </thead>
@@ -1095,20 +1127,28 @@ export function FranchiseDashboard() {
                             </span>
                           </div>
                         </td>
+                        <td className="px-5 py-4 text-white/30 text-xs whitespace-nowrap hidden md:table-cell">
+                          {fmtDt(r.created_at)}
+                          {r.updated_at && <span className="block text-secondary/60">↻ {fmtDt(r.updated_at)}</span>}
+                        </td>
                         <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-2">
                             <button onClick={() => setViewReportId(viewReportId === r.id ? null : r.id)} className={`p-2 rounded-lg hover:bg-white/10 transition-colors ${viewReportId === r.id ? "text-secondary bg-white/10" : "text-white/60 hover:text-white"}`} title="View">
                               <Eye className="h-4 w-4" />
                             </button>
                             <button onClick={() => openEditReport(r)} className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors" title="Edit">
                               <Pencil className="h-4 w-4" />
                             </button>
+                            <button onClick={() => askDeleteReport(r)} disabled={deletingReportId === r.id}
+                              className="p-2 rounded-lg hover:bg-rose-500/15 text-white/60 hover:text-rose-400 transition-colors disabled:opacity-50" title="Delete">
+                              {deletingReportId === r.id ? <span className="h-4 w-4 border-2 border-rose-400/30 border-t-rose-400 rounded-full animate-spin inline-block" /> : <Trash2 className="h-4 w-4" />}
+                            </button>
                           </div>
                         </td>
                       </tr>
                       {viewReportId === r.id && (
                         <tr className="bg-white/[0.03]">
-                          <td colSpan="6" className="px-5 py-4">
+                          <td colSpan="7" className="px-5 py-4">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                               {[
                                 { label: "Pagework Type", val: r.pagework_type || "—" },
@@ -1122,19 +1162,33 @@ export function FranchiseDashboard() {
                                 </div>
                               ))}
                             </div>
+                            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="rounded-xl border border-sky-400/20 bg-sky-500/[0.06] px-3 py-2.5">
+                                <p className="text-sky-300 text-[10px] font-bold uppercase tracking-widest mb-1">Class Work</p>
+                                <p className="text-white text-sm">Book A <b className="tabular-nums">{r.book_a_page ?? 0}</b> · Book B <b className="tabular-nums">{r.book_b_page ?? 0}</b></p>
+                              </div>
+                              <div className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3 py-2.5">
+                                <p className="text-amber-300 text-[10px] font-bold uppercase tracking-widest mb-1">Home Work</p>
+                                <p className="text-white text-sm">Book A <b className="tabular-nums">{r.hw_book_a_page ?? 0}</b> · Book B <b className="tabular-nums">{r.hw_book_b_page ?? 0}</b></p>
+                              </div>
+                            </div>
                             {r.activity && (
                               <div className="mt-3 bg-white/5 border border-white/10 rounded-lg p-3">
                                 <p className="text-[10px] text-white/40 uppercase tracking-wider font-bold mb-1">Activity</p>
                                 <p className="text-white/80 text-sm whitespace-pre-wrap">{r.activity}</p>
                               </div>
                             )}
+                            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-white/40">
+                              <span>Submitted: <span className="text-white/60">{fmtDt(r.created_at)}</span></span>
+                              {r.updated_at && <span>Last updated: <span className="text-secondary/70">{fmtDt(r.updated_at)}</span></span>}
+                            </div>
                           </td>
                         </tr>
                       )}
                       </Fragment>
                     ))}
                     {filteredRpts.length === 0 && (
-                      <tr><td colSpan="6" className="text-center py-12 text-white/40">No reports found.</td></tr>
+                      <tr><td colSpan="7" className="text-center py-12 text-white/40">No reports found.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -1304,7 +1358,9 @@ export function FranchiseDashboard() {
         )}
       </main>
 
-      <ConfirmDeleteModal target={deleteTarget} loading={deletingEnroll !== ""} onConfirm={executeDeleteStudent} onCancel={() => setDeleteTarget(null)} />
+      <ConfirmDeleteModal target={deleteTarget} loading={deletingEnroll !== "" || deletingReportId !== null}
+        onConfirm={deleteTarget?.type === "report" ? executeDeleteReport : executeDeleteStudent}
+        onCancel={() => setDeleteTarget(null)} />
       <ConfirmDeleteModal target={videoDeleteTarget} loading={deletingVideoId !== null} onConfirm={executeDeleteVideo} onCancel={() => setVideoDeleteTarget(null)} />
       <WhatsAppModal student={waStudent} onClose={() => setWaStudent(null)} />
       {promoteStudent && (
