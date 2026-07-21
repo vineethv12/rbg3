@@ -15,7 +15,7 @@ export function PortalLogin() {
   const [error, setError]     = useState("");
 
   const label = role === "franchise" ? "Center ID" : "Enrollment Number";
-  const placeholder = role === "franchise" ? "e.g. RGA-MUMBAI" : "e.g. RGA-MUMBAI-RAHUL-01";
+  const placeholder = role === "franchise" ? "e.g. MUMBAI" : "e.g. MUMBAI-RAHUL-01";
 
   async function handleSubmit(e) {
     e.preventDefault();

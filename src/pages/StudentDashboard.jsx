@@ -390,8 +390,8 @@ export function StudentDashboard() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link to="/" className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden flex-shrink-0 border border-white/10">
-                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-8 w-8 object-contain" />
+              <Link to="/" className="h-14 w-14 rounded-full bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden flex-shrink-0 border border-white/10">
+                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-11 w-11 object-contain" />
               </Link>
               <div className="hidden sm:block">
                 <h1 className="font-bold text-white text-base leading-tight tracking-tight">Rabbi Global Academy</h1>

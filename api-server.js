@@ -233,6 +233,7 @@ fs.mkdirSync(path.join(UPLOADS_DIR, "gallery"), { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, "home"), { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, "franchises"), { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, "students"), { recursive: true });
+fs.mkdirSync(path.join(UPLOADS_DIR, "centers"), { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, "videos"), { recursive: true });
 fs.mkdirSync(path.join(UPLOADS_DIR, "news"), { recursive: true });
 
@@ -281,6 +282,20 @@ const learnVideoStorage = multer.diskStorage({
   },
 });
 const uploadStudentPhoto = multer({ storage: studentPhotoStorage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageFileFilter });
+const centerPhotoStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, path.join(UPLOADS_DIR, "centers")),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `ctr_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`);
+  },
+});
+const uploadCenterPhoto = multer({ storage: centerPhotoStorage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageFileFilter });
+function centerPhotoUpload(req, res, next) {
+  uploadCenterPhoto.single("photo")(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || "Photo upload failed" });
+    next();
+  });
+}
 const uploadLearnVideo = multer({ storage: learnVideoStorage, limits: { fileSize: 200 * 1024 * 1024 } });
 
 const newsStorage = multer.diskStorage({
@@ -797,14 +812,14 @@ function portalSlug(s) {
   return first.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-// Unique center login id RGA-<FIRSTWORD>, numeric suffix on collision.
+// Unique center login id <FIRSTWORD>, numeric suffix on collision.
 function generateCenterId(users, name) {
   const base = portalSlug(name) || "CENTER";
-  let candidate = `RGA-${base}`;
+  let candidate = base;
   let i = 1;
   while (users.find(u => u.login_id === candidate)) {
     i++;
-    candidate = `RGA-${base}${i}`;
+    candidate = `${base}${i}`;
   }
   return candidate;
 }
@@ -815,18 +830,23 @@ app.get("/api/portal_admin.php", (req, res) => {
   res.json(
     users
       .filter(u => !u.role || u.role === "franchise")
-      .map(u => ({ login_id: u.login_id, name: u.name, email: u.email || "", created_at: u.created_at, password: u.plain_password || "" }))
+      .map(u => ({ login_id: u.login_id, name: u.name, email: u.email || "", photo: u.photo || "", created_at: u.created_at, password: u.plain_password || "" }))
   );
 });
 
-app.post("/api/portal_admin.php", (req, res) => {
+app.post("/api/portal_admin.php", (req, res, next) => {
   if (!checkAdmin(req, res)) return;
+  next();
+}, centerPhotoUpload, async (req, res) => {
   const { name, password, email } = req.body || {};
-  if (!name || !password)
+  if (!name || !password) {
+    if (req.file) { try { fs.unlinkSync(req.file.path); } catch { } }
     return res.status(400).json({ error: "name and password are required" });
+  }
+  const photo = req.file ? `/uploads/centers/${await optimizeUploadedImage(req.file)}` : "";
   const users = readJson(PORTAL_USERS_FILE, []);
   const center_id = generateCenterId(users.filter(u => !u.role || u.role === "franchise"), name);
-  users.push({ login_id: center_id, name, email: email || "", password_hash: hashPw(password), plain_password: password, role: "franchise", center_id, created_at: new Date().toISOString() });
+  users.push({ login_id: center_id, name, email: email || "", photo, password_hash: hashPw(password), plain_password: password, role: "franchise", center_id, created_at: new Date().toISOString() });
   writeJson(PORTAL_USERS_FILE, users);
   auditLog("center_created", "admin", "admin", `${name} (${center_id})`, `Email: ${email || "—"}`);
   res.json({ success: true, login_id: center_id, center_id });
@@ -848,6 +868,42 @@ app.put("/api/portal_admin.php", (req, res) => {
   writeJson(PORTAL_USERS_FILE, users);
   auditLog("center_pw_reset", "admin", "admin", `${cname} (${login_id})`, "Password reset by admin");
   res.json({ success: true });
+});
+
+// ── Franchise self profile (view / update own photo) ─────────────────────────
+app.get("/api/portal_profile.php", (req, res) => {
+  const claims = portalAuth(req, res, "franchise");
+  if (!claims) return;
+  const users = readJson(PORTAL_USERS_FILE, []);
+  const u = users.find(x => x.login_id === claims.login_id);
+  if (!u) return res.status(404).json({ error: "User not found" });
+  res.json({ login_id: u.login_id, name: u.name, email: u.email || "", photo: u.photo || "" });
+});
+
+app.post("/api/portal_profile.php", (req, res, next) => {
+  const claims = portalAuth(req, res, "franchise");
+  if (!claims) return;
+  req.portalClaims = claims;
+  next();
+}, centerPhotoUpload, async (req, res) => {
+  const claims = req.portalClaims;
+  const users = readJson(PORTAL_USERS_FILE, []);
+  const idx = users.findIndex(x => x.login_id === claims.login_id);
+  if (idx === -1) {
+    if (req.file) { try { fs.unlinkSync(req.file.path); } catch { } }
+    return res.status(404).json({ error: "User not found" });
+  }
+  const removePhoto = String(req.body?.remove_photo || "") === "1";
+  if (req.file) {
+    users[idx].photo = `/uploads/centers/${await optimizeUploadedImage(req.file)}`;
+  } else if (removePhoto) {
+    users[idx].photo = "";
+  } else {
+    return res.status(400).json({ error: "No photo provided" });
+  }
+  writeJson(PORTAL_USERS_FILE, users);
+  auditLog("center_profile_updated", claims.login_id, "franchise", claims.login_id, removePhoto && !req.file ? "Profile photo removed" : "Profile photo updated");
+  res.json({ success: true, photo: users[idx].photo });
 });
 
 app.delete("/api/portal_admin.php", (req, res) => {
@@ -1287,7 +1343,6 @@ app.post("/api/portal_students.php", uploadStudentPhoto.single("photo"), (req, r
   if (!dob_str) missing.push("Date of Birth");
   if (!mobile) missing.push("Mobile");
   if (!address) missing.push("Address");
-  if (!blood_group) missing.push("Blood Group");
   if (!gender) missing.push("Gender");
   if (!level) missing.push("Level");
   if (!reg_no) missing.push("Student Registration Number");
@@ -1497,7 +1552,6 @@ app.post("/api/portal_students_upload.php", (req, res) => {
       if (!dob_raw) req2.push("Date of Birth");
       if (!mobile) req2.push("Mobile");
       if (!address) req2.push("Address");
-      if (!blood_group) req2.push("Blood Group");
       if (!gender) req2.push("Gender");
       if (req2.length) { skipped.push({ row: rnum, name: name || "(blank)", reason: "Missing: " + req2.join(", ") }); continue; }
 

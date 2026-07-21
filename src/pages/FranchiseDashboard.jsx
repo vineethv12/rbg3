@@ -236,6 +236,11 @@ export function FranchiseDashboard() {
   const [viewReportId, setViewReportId] = useState(null);
   const [deletingReportId, setDeletingReportId] = useState(null);
   const [rptStudentFilter, setRptStudentFilter] = useState("");
+  const [profilePhoto, setProfilePhoto] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileFile, setProfileFile] = useState(null);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg, setProfileMsg] = useState("");
   const [rptDateFrom, setRptDateFrom] = useState("");
   const [rptDateTo, setRptDateTo] = useState("");
   const [rptSelectedStudents, setRptSelectedStudents] = useState([]);
@@ -299,6 +304,29 @@ export function FranchiseDashboard() {
     catch (_) { setInbox([]); }
   }
 
+  async function loadProfile() {
+    try {
+      const p = await apiFetch("portal_profile.php");
+      setProfilePhoto(p.photo || "");
+    } catch (_) { /* non-blocking */ }
+  }
+  useEffect(() => { loadProfile(); }, []);
+
+  async function handleProfileSave(remove = false) {
+    setProfileSaving(true); setProfileMsg("");
+    try {
+      const fd = new FormData();
+      if (remove) fd.append("remove_photo", "1");
+      else if (profileFile) fd.append("photo", profileFile);
+      else { setProfileMsg("Choose an image first."); setProfileSaving(false); return; }
+      const data = await apiFetch("portal_profile.php", { method: "POST", body: fd });
+      setProfilePhoto(data.photo || "");
+      setProfileFile(null);
+      setProfileOpen(false);
+    } catch (err) { setProfileMsg("Failed: " + err.message); }
+    finally { setProfileSaving(false); }
+  }
+
   function logout() {
     ["rga_portal_token","rga_portal_role","rga_portal_login_id","rga_portal_name","rga_portal_center_id"]
       .forEach(k => sessionStorage.removeItem(k));
@@ -329,7 +357,7 @@ export function FranchiseDashboard() {
   async function handleFormSubmit(e) {
     e.preventDefault();
     setFormMsg({ type: "", text: "" });
-    const req = ["name","father_name","mother_contact","dob","mobile","address","blood_group","gender","level","reg_no", ...(editEnroll ? [] : ["password"])];
+    const req = ["name","father_name","mother_contact","dob","mobile","address","gender","level","reg_no", ...(editEnroll ? [] : ["password"])];
     const labels = { name:"Name", father_name:"Father Name", mother_contact:"Mother Name", dob:"DOB", mobile:"Mobile", address:"Address", blood_group:"Blood Group", gender:"Gender", level:"Level", reg_no:"Student Registration Number", password:"Password" };
     const missing = req.filter(k => !String(form[k] || "").trim()).map(k => labels[k]);
     if (missing.length) { setFormMsg({ type: "error", text: "Required: " + missing.join(", ") }); return; }
@@ -683,8 +711,8 @@ export function FranchiseDashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link to="/" className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden flex-shrink-0 border border-white/10">
-                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-8 w-8 object-contain" />
+              <Link to="/" className="h-14 w-14 rounded-full bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden flex-shrink-0 border border-white/10">
+                <img src="/images/rabbi-logo-transparent.webp" alt="Logo" className="h-11 w-11 object-contain" />
               </Link>
               <div className="hidden sm:block">
                 <h1 className="font-bold text-white text-base leading-tight tracking-tight">Rabbi Global Academy</h1>
@@ -697,9 +725,18 @@ export function FranchiseDashboard() {
                 <span className="text-sm font-semibold text-white">{getName()}</span>
                 <span className="text-[10px] text-secondary uppercase tracking-wider">{getCenterId() || "Center"}</span>
               </div>
-              <div className="h-9 w-9 rounded-full bg-white/10 flex items-center justify-center border border-white/20 hidden sm:block">
-                <Building2 className="h-5 w-5 text-white/50" />
-              </div>
+              <button onClick={() => { setProfileOpen(true); setProfileFile(null); setProfileMsg(""); }}
+                className="relative h-10 w-10 rounded-full bg-white/10 border border-white/20 hidden sm:flex items-center justify-center overflow-hidden group"
+                title="Edit profile picture">
+                {profilePhoto ? (
+                  <img src={profilePhoto} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  <Building2 className="h-5 w-5 text-white/50" />
+                )}
+                <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <Pencil className="h-3.5 w-3.5 text-white" />
+                </span>
+              </button>
               <div className="h-6 w-px bg-white/10 mx-1 hidden sm:block" />
               <button onClick={logout} className="flex items-center justify-center h-9 w-9 rounded-full text-white/50 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Log out">
                 <LogOut className="h-4 w-4" />
@@ -829,7 +866,7 @@ export function FranchiseDashboard() {
                     <TextField label="Mobile" type="tel" value={form.mobile} onChange={e => setForm({ ...form, mobile: e.target.value })} required />
                     <TextField label="Date of Birth" type="date" value={form.dob} onChange={e => setForm({ ...form, dob: e.target.value })} max={todayStr()} required />
                     <SelectField label="Gender" value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{GENDERS.map(g => <option key={g} value={g} className="bg-[#0f1c2e]">{g}</option>)}</>} required />
-                    <SelectField label="Blood Group" value={form.blood_group} onChange={e => setForm({ ...form, blood_group: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{BLOOD_GROUPS.map(g => <option key={g} value={g} className="bg-[#0f1c2e]">{g}</option>)}</>} required />
+                    <SelectField label="Blood Group (optional)" value={form.blood_group} onChange={e => setForm({ ...form, blood_group: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{BLOOD_GROUPS.map(g => <option key={g} value={g} className="bg-[#0f1c2e]">{g}</option>)}</>} />
                     <SelectField label="Current Level" value={form.level} onChange={e => setForm({ ...form, level: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{LEVELS.map(l => <option key={l} value={l} className="bg-[#0f1c2e]">{l}</option>)}</>} required />
                     <TextField label="Registration No." value={form.reg_no} onChange={e => setForm({ ...form, reg_no: e.target.value })} required />
                     <TextField label="Anniversary" type="date" value={form.anniversary} onChange={e => setForm({ ...form, anniversary: e.target.value })} />
@@ -1357,6 +1394,44 @@ export function FranchiseDashboard() {
           </div>
         )}
       </main>
+
+      {profileOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/80 backdrop-blur-sm" onClick={() => !profileSaving && setProfileOpen(false)}>
+          <div className="bg-[#0f1c2e] border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-white font-bold text-lg">Profile Picture</h3>
+              <button onClick={() => setProfileOpen(false)} disabled={profileSaving} className="text-white/40 hover:text-white"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="flex flex-col items-center gap-4">
+              <div className="h-28 w-28 rounded-full bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center">
+                {profileFile ? (
+                  <img src={URL.createObjectURL(profileFile)} alt="Preview" className="h-full w-full object-cover" />
+                ) : profilePhoto ? (
+                  <img src={profilePhoto} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  <Building2 className="h-10 w-10 text-white/30" />
+                )}
+              </div>
+              <input type="file" accept="image/*" onChange={e => setProfileFile(e.target.files?.[0] || null)}
+                className="text-sm text-white/60 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-white/10 file:text-white file:text-xs file:font-semibold file:cursor-pointer hover:file:bg-white/15" />
+            </div>
+            {profileMsg && <p className="text-rose-400 text-sm">{profileMsg}</p>}
+            <div className="flex gap-3">
+              {profilePhoto && (
+                <button onClick={() => handleProfileSave(true)} disabled={profileSaving}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition-colors text-sm font-semibold disabled:opacity-50">
+                  Remove Photo
+                </button>
+              )}
+              <button onClick={() => handleProfileSave(false)} disabled={profileSaving || !profileFile}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+                {profileSaving ? <span className="h-4 w-4 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Upload className="h-4 w-4" />}
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDeleteModal target={deleteTarget} loading={deletingEnroll !== "" || deletingReportId !== null}
         onConfirm={deleteTarget?.type === "report" ? executeDeleteReport : executeDeleteStudent}

@@ -343,6 +343,7 @@ export default function AdminStudentPortal() {
 
   // ── Centers ──────────────────────────────────────────────────────────────
   const [centerForm, setCenterForm] = useState({ name: "", password: "", email: "" });
+  const [centerPhoto, setCenterPhoto] = useState(null);
   const [centerSaving, setCenterSaving] = useState(false);
   const [centerMsg, setCenterMsg] = useState({ type: "", text: "" });
   const [deletingCenterId, setDeletingCenterId] = useState(null);
@@ -687,13 +688,15 @@ export default function AdminStudentPortal() {
     }
     setCenterSaving(true);
     try {
-      const data = await adminFetch("portal_admin.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(centerForm),
-      });
+      const fd = new FormData();
+      fd.append("name", centerForm.name);
+      fd.append("password", centerForm.password);
+      fd.append("email", centerForm.email || "");
+      if (centerPhoto) fd.append("photo", centerPhoto);
+      const data = await adminFetch("portal_admin.php", { method: "POST", body: fd });
       setCenterMsg({ type: "success", text: `Created! Center ID: ${data.center_id}` });
       setCenterForm({ name: "", password: "", email: "" });
+      setCenterPhoto(null);
       loadCenters();
     } catch (err) { setCenterMsg({ type: "error", text: err.message }); }
     finally { setCenterSaving(false); }
@@ -748,7 +751,7 @@ export default function AdminStudentPortal() {
     e.preventDefault();
     setStudentMsg({ type: "", text: "" });
     if (!studentForm.center_id) { setStudentMsg({ type: "error", text: "Select a center." }); return; }
-    const req = ["name","father_name","mother_contact","dob","mobile","address","blood_group","gender","level","reg_no", ...(editEnroll ? [] : ["password"])];
+    const req = ["name","father_name","mother_contact","dob","mobile","address","gender","level","reg_no", ...(editEnroll ? [] : ["password"])];
     const labels = { name:"Name", father_name:"Father Name", mother_contact:"Mother Name", dob:"DOB", mobile:"Mobile", address:"Address", blood_group:"Blood Group", gender:"Gender", level:"Level", reg_no:"Student Registration Number", password:"Password" };
     const missing = req.filter(k => !String(studentForm[k] || "").trim()).map(k => labels[k]);
     if (missing.length) { setStudentMsg({ type: "error", text: "Required: " + missing.join(", ") }); return; }
@@ -1139,7 +1142,7 @@ export default function AdminStudentPortal() {
         <div className="space-y-6">
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
             <h2 className="text-white font-bold text-lg flex items-center gap-2"><Plus className="h-5 w-5 text-secondary" /> Create Franchise Account</h2>
-            <p className="text-white/50 text-sm">Center ID is auto-generated from the name (e.g. "Mumbai Andheri" → <span className="font-mono text-secondary">RGA-MUMBAI</span>).</p>
+            <p className="text-white/50 text-sm">Center ID is auto-generated from the name (e.g. "Mumbai Andheri" → <span className="font-mono text-secondary">MUMBAI</span>).</p>
             <form onSubmit={handleCreateCenter} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 { label: "Center Name", key: "name", placeholder: "e.g. Bangalore Center", type: "text", req: true },
@@ -1155,6 +1158,18 @@ export default function AdminStudentPortal() {
                   )}
                 </Field>
               ))}
+              <Field label="Profile Picture (optional)">
+                <div className="flex items-center gap-3">
+                  {centerPhoto && (
+                    <img src={URL.createObjectURL(centerPhoto)} alt="Preview" className="h-11 w-11 rounded-full object-cover border border-white/15" />
+                  )}
+                  <input type="file" accept="image/*" onChange={e => setCenterPhoto(e.target.files?.[0] || null)}
+                    className="text-sm text-white/60 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-white/10 file:text-white file:text-xs file:font-semibold file:cursor-pointer hover:file:bg-white/15" />
+                  {centerPhoto && (
+                    <button type="button" onClick={() => setCenterPhoto(null)} className="text-white/40 hover:text-rose-400 text-xs font-semibold">Remove</button>
+                  )}
+                </div>
+              </Field>
               <div className="sm:col-span-2 space-y-3">
                 <Alert type={centerMsg.type} msg={centerMsg.text} />
                 <button type="submit" disabled={centerSaving}
@@ -1192,7 +1207,16 @@ export default function AdminStudentPortal() {
                     {centers.map(c => (
                       <tr key={c.id} className="hover:bg-white/3 transition-colors">
                         <td className="px-5 py-3 font-mono text-secondary text-xs font-bold">{c.login_id}</td>
-                        <td className="px-4 py-3 text-white font-medium">{c.name}</td>
+                        <td className="px-4 py-3 text-white font-medium">
+                          <div className="flex items-center gap-2.5">
+                            {c.photo ? (
+                              <img src={c.photo} alt={c.name} className="h-8 w-8 rounded-full object-cover border border-white/15 flex-shrink-0" />
+                            ) : (
+                              <span className="h-8 w-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0 text-white/40 text-xs font-bold">{(c.name || "?").charAt(0).toUpperCase()}</span>
+                            )}
+                            {c.name}
+                          </div>
+                        </td>
                         <td className="px-4 py-3"><PwCell value={c.password} onSet={() => resetPassword(c.login_id, c.name)} /></td>
                         <td className="px-4 py-3 text-white/50 hidden sm:table-cell">{c.email || "—"}</td>
                         <td className="px-4 py-3 text-white/30 text-xs hidden md:table-cell">{fmtDt(c.created_at)}</td>
@@ -1279,7 +1303,7 @@ export default function AdminStudentPortal() {
                       onChange={e => setStudentForm(p => ({ ...p, password: e.target.value }))} />
                   </Field>
                 )}
-                <Field label="Blood Group" required>
+                <Field label="Blood Group (optional)">
                   <select value={studentForm.blood_group} onChange={e => setStudentForm(p => ({ ...p, blood_group: e.target.value }))} className={selectCls}>
                     <option value="" className="bg-gray-900">Select…</option>
                     {BLOOD_GROUPS.map(b => <option key={b} value={b} className="bg-gray-900">{b}</option>)}

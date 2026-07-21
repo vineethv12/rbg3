@@ -430,5 +430,104 @@
     "target": "Bulk (2026-07-21)",
     "detail": "3 report(s) submitted: RGA-NEW-TEST-02, RGA-NEW-ETADA-01, RGA-NEW-HARSHA-01",
     "created_at": "2026-07-21T12:50:19.568Z"
+  },
+  {
+    "id": 49,
+    "action": "login",
+    "actor_id": "RGA-NEW-TEST-02",
+    "actor_role": "student",
+    "target": "test (RGA-NEW-TEST-02)",
+    "detail": "Role: student",
+    "created_at": "2026-07-21T13:10:15.662Z"
+  },
+  {
+    "id": 50,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Test Center (TEST)",
+    "detail": "Email: —",
+    "created_at": "2026-07-21T13:15:17.825Z"
+  },
+  {
+    "id": 51,
+    "action": "login",
+    "actor_id": "TEST",
+    "actor_role": "franchise",
+    "target": "Test Center (TEST)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-21T13:15:34.182Z"
+  },
+  {
+    "id": 52,
+    "action": "center_profile_updated",
+    "actor_id": "TEST",
+    "actor_role": "franchise",
+    "target": "TEST",
+    "detail": "Profile photo updated",
+    "created_at": "2026-07-21T13:15:34.385Z"
+  },
+  {
+    "id": 53,
+    "action": "center_profile_updated",
+    "actor_id": "TEST",
+    "actor_role": "franchise",
+    "target": "TEST",
+    "detail": "Profile photo removed",
+    "created_at": "2026-07-21T13:15:34.414Z"
+  },
+  {
+    "id": 54,
+    "action": "student_created",
+    "actor_id": "TEST",
+    "actor_role": "franchise",
+    "target": "Blood Test (TEST-BLOOD-01)",
+    "detail": "Level: Beginner, Center: TEST",
+    "created_at": "2026-07-21T13:15:34.436Z"
+  },
+  {
+    "id": 55,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Test Center (TEST)",
+    "detail": "Center and all of its students removed by admin",
+    "created_at": "2026-07-21T13:15:40.843Z"
+  },
+  {
+    "id": 56,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Ztest Center (ZTEST)",
+    "detail": "Email: —",
+    "created_at": "2026-07-21T13:17:24.466Z"
+  },
+  {
+    "id": 57,
+    "action": "login",
+    "actor_id": "ZTEST",
+    "actor_role": "franchise",
+    "target": "Ztest Center (ZTEST)",
+    "detail": "Role: franchise",
+    "created_at": "2026-07-21T13:17:24.486Z"
+  },
+  {
+    "id": 58,
+    "action": "center_profile_updated",
+    "actor_id": "ZTEST",
+    "actor_role": "franchise",
+    "target": "ZTEST",
+    "detail": "Profile photo updated",
+    "created_at": "2026-07-21T13:17:24.564Z"
+  },
+  {
+    "id": 59,
+    "action": "center_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "Ztest Center (ZTEST)",
+    "detail": "Center and all of its students removed by admin",
+    "created_at": "2026-07-21T13:17:24.578Z"
   }
 ]
