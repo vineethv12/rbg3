@@ -101,14 +101,14 @@ function portal_slug(string $s, bool $first_word_only = true): string {
 function portal_generate_center_id(PDO $pdo, string $name): string {
     $base = portal_slug($name);
     if ($base === '') $base = 'CENTER';
-    $candidate = "RGA-$base";
+    $candidate = $base;
     $i = 1;
     $chk = $pdo->prepare("SELECT 1 FROM portal_users WHERE login_id = ?");
     while (true) {
         $chk->execute([$candidate]);
         if (!$chk->fetchColumn()) return $candidate;
         $i++;
-        $candidate = "RGA-$base$i";
+        $candidate = "$base$i";
     }
 }
 

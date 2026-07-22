@@ -22,10 +22,13 @@ if ($admin_pw !== ADMIN_PASSWORD) {
 $pdo    = portal_db();
 $method = $_SERVER['REQUEST_METHOD'];
 
+// Ensure photo column exists (upgrade older databases automatically)
+try { $pdo->exec("ALTER TABLE portal_users ADD COLUMN `photo` VARCHAR(255) NOT NULL DEFAULT '' AFTER `email`"); } catch (Throwable $e) {}
+
 // ── GET: list all franchise accounts ─────────────────────────────────────────
 if ($method === 'GET') {
     $stmt = $pdo->query(
-        "SELECT id, login_id, name, center_id, email, created_at, plain_password AS password
+        "SELECT id, login_id, name, center_id, email, photo, created_at, plain_password AS password
          FROM portal_users WHERE role = 'franchise' ORDER BY created_at DESC"
     );
     echo json_encode($stmt->fetchAll());
@@ -34,7 +37,12 @@ if ($method === 'GET') {
 
 // ── POST: create a franchise account ─────────────────────────────────────────
 if ($method === 'POST') {
-    $body      = json_decode(file_get_contents('php://input'), true) ?? [];
+    // Accept both multipart/form-data (photo upload) and raw JSON
+    if (!empty($_POST)) {
+        $body = $_POST;
+    } else {
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+    }
     $name      = trim($body['name'] ?? '');
     $password  = $body['password'] ?? '';
     $email     = trim($body['email'] ?? '');
@@ -50,10 +58,30 @@ if ($method === 'POST') {
         exit;
     }
 
+    // Optional profile photo
+    $photo = '';
+    if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Invalid photo type (jpg, png, webp, gif only)']);
+            exit;
+        }
+        $dir = __DIR__ . '/../uploads/centers/';
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $fname = 'center_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        if (!move_uploaded_file($_FILES['photo']['tmp_name'], $dir . $fname)) {
+            http_response_code(500);
+            echo json_encode(['error' => 'Failed to save photo']);
+            exit;
+        }
+        $photo = '/uploads/centers/' . $fname;
+    }
+
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $stmt = $pdo->prepare(
-        "INSERT INTO portal_users (login_id, name, password_hash, plain_password, role, center_id, email)
-         VALUES (?, ?, ?, ?, 'franchise', ?, ?)"
+        "INSERT INTO portal_users (login_id, name, password_hash, plain_password, role, center_id, email, photo)
+         VALUES (?, ?, ?, ?, 'franchise', ?, ?, ?)"
     );
 
     // Auto-generate the center login ID from the name (e.g. "Mumbai Andheri" -> "RGA-MUMBAI"),
@@ -61,7 +89,7 @@ if ($method === 'POST') {
     for ($attempt = 0; ; $attempt++) {
         $center_id = portal_generate_center_id($pdo, $name);
         try {
-            $stmt->execute([$center_id, $name, $hash, $password, $center_id, $email ?: null]);
+            $stmt->execute([$center_id, $name, $hash, $password, $center_id, $email ?: '', $photo]);
             echo json_encode(['success' => true, 'id' => $pdo->lastInsertId(), 'center_id' => $center_id]);
             exit;
         } catch (PDOException $e) {
