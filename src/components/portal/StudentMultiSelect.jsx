@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Check, Search, Users } from "lucide-react";
 
 export function StudentMultiSelect({
@@ -11,15 +12,35 @@ export function StudentMultiSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 0 });
   const wrapRef = useRef(null);
+  const panelRef = useRef(null);
+
+  const updatePos = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setPos({ top: r.bottom + 6, left: r.left, width: r.width });
+  };
 
   useEffect(() => {
     if (!open) return;
+    updatePos();
     function onDocClick(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+      if (
+        wrapRef.current && !wrapRef.current.contains(e.target) &&
+        panelRef.current && !panelRef.current.contains(e.target)
+      ) setOpen(false);
     }
+    function onMove() { updatePos(); }
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
   }, [open]);
 
   const filtered = students.filter(
@@ -57,10 +78,11 @@ export function StudentMultiSelect({
         />
       </button>
 
-      {open && !disabled && (
+      {open && !disabled && createPortal(
         <div
-          className="absolute z-[100] mt-1.5 w-full rounded-xl border border-white/20 shadow-2xl shadow-black/60 overflow-hidden"
-          style={{ backgroundColor: "#0b1626" }}
+          ref={panelRef}
+          className="fixed z-[200] rounded-xl border border-white/20 shadow-2xl shadow-black/70 overflow-hidden"
+          style={{ backgroundColor: "#0b1626", top: pos.top, left: pos.left, width: pos.width }}
         >
           <div className="p-2 border-b border-white/10">
             <div className="relative">
@@ -123,7 +145,8 @@ export function StudentMultiSelect({
               <span className="text-white/30 text-xs ml-auto">{selected.length} selected</span>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
