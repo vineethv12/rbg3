@@ -1266,7 +1266,7 @@ export function Admin() {
 
     const Header = ({ title, sub }) => (
       <div className="text-center mb-8">
-        <img src="/images/rabbi-logo-badge.webp" alt="Rabbi Global Academy" className="inline-block h-20 w-20 object-contain drop-shadow-lg mb-4" />
+        <img src="/images/rabbi-logo-badge.webp" alt="Rabbi Global Academy" className="inline-block h-28 w-28 object-contain drop-shadow-lg mb-4" />
         <h1 className="text-2xl font-bold text-white">{title}</h1>
         <p className="text-white/50 text-sm mt-1">{sub}</p>
       </div>
