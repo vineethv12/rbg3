@@ -245,12 +245,19 @@ const franchiseStorage = multer.diskStorage({
     cb(null, `franchise_${Date.now()}${ext}`);
   },
 });
-const uploadGallery = multer({ storage: galleryStorage, limits: { fileSize: 200 * 1024 * 1024 } });
-const uploadHome = multer({ storage: homeStorage, limits: { fileSize: 10 * 1024 * 1024 } });
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif)$/i;
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|avi)$/i;
 const imageFileFilter = (req, file, cb) => {
-  if (/^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype)) return cb(null, true);
+  if (/^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype) && IMAGE_EXT_RE.test(file.originalname)) return cb(null, true);
   cb(new Error("Only image files are allowed"));
 };
+const galleryMediaFilter = (req, file, cb) => {
+  if (/^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype) && IMAGE_EXT_RE.test(file.originalname)) return cb(null, true);
+  if (/^video\/(mp4|webm|quicktime|x-msvideo)$/i.test(file.mimetype) && VIDEO_EXT_RE.test(file.originalname)) return cb(null, true);
+  cb(new Error("Only image or video files are allowed"));
+};
+const uploadGallery = multer({ storage: galleryStorage, limits: { fileSize: 200 * 1024 * 1024 }, fileFilter: galleryMediaFilter });
+const uploadHome = multer({ storage: homeStorage, limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
 const uploadFranchise = multer({ storage: franchiseStorage, limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: imageFileFilter });
 
 const studentPhotoStorage = multer.diskStorage({
