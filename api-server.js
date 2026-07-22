@@ -9,25 +9,11 @@ import sharp from "sharp";
 
 // Convert an uploaded image (multer disk file) to a resized WebP (max 1920px,
 // quality 80). Returns the final filename; falls back to the original on error.
+// Images are saved exactly as uploaded — no WebP conversion, no resizing,
+// no rotation. (Previous optimization caused unwanted format changes and
+// auto-rotated photos.)
 async function optimizeUploadedImage(file) {
-  if (!file || !/^image\//i.test(file.mimetype) || /gif$/i.test(file.mimetype)) {
-    return file ? file.filename : null;
-  }
-  try {
-    const dir = path.dirname(file.path);
-    const finalName = file.filename.replace(/\.[^.]+$/, "") + ".webp";
-    const tmpPath = path.join(dir, `tmp_${Date.now()}_${Math.random().toString(36).slice(2)}.webp`);
-    await sharp(file.path)
-      .rotate()
-      .resize(1920, 1920, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toFile(tmpPath);
-    try { fs.unlinkSync(file.path); } catch { }
-    fs.renameSync(tmpPath, path.join(dir, finalName));
-    return finalName;
-  } catch {
-    return file.filename;
-  }
+  return file ? file.filename : null;
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

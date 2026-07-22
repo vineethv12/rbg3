@@ -83,61 +83,15 @@ $prefix   = $displayType === 'year'
     ? $year
     : substr(preg_replace('/[^a-z0-9]/i', '_', $category), 0, 30);
 
-// Convert uploaded images to WebP for smaller file sizes
-if ($mediaType === 'image' && $mimeType !== 'image/gif') {
-    $ext      = 'webp';
-    $filename = $prefix . '_' . uniqid() . '.webp';
-    $dest     = UPLOAD_DIR . $filename;
+// Save the file exactly as uploaded — no WebP conversion, no resizing,
+// no rotation. The original format and orientation are preserved.
+$filename = $prefix . '_' . uniqid() . '.' . $ext;
+$dest     = UPLOAD_DIR . $filename;
 
-    // Save original to a temp path first
-    $tmpSrc = $file['tmp_name'];
-
-    $webpOk = false;
-    if (function_exists('imagecreatefromstring')) {
-        $imgData = file_get_contents($tmpSrc);
-        $src     = @imagecreatefromstring($imgData);
-        if ($src !== false) {
-            // Resize if wider/taller than 1400px
-            $origW = imagesx($src);
-            $origH = imagesy($src);
-            $maxPx = 1920;
-            if ($origW > $maxPx || $origH > $maxPx) {
-                $scale  = min($maxPx / $origW, $maxPx / $origH);
-                $newW   = (int)round($origW * $scale);
-                $newH   = (int)round($origH * $scale);
-                $dst    = imagecreatetruecolor($newW, $newH);
-                // Preserve transparency for PNG sources
-                imagealphablending($dst, false);
-                imagesavealpha($dst, true);
-                imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
-                imagedestroy($src);
-                $src = $dst;
-            }
-            $webpOk = imagewebp($src, $dest, 80);
-            imagedestroy($src);
-        }
-    }
-
-    if (!$webpOk) {
-        // Fallback: save as-is with original extension
-        $ext      = $mimeMap[$mimeType]['ext'];
-        $filename = $prefix . '_' . uniqid() . '.' . $ext;
-        $dest     = UPLOAD_DIR . $filename;
-        if (!move_uploaded_file($tmpSrc, $dest)) {
-            http_response_code(500);
-            echo json_encode(['error' => 'Failed to save file']);
-            exit;
-        }
-    }
-} else {
-    $filename = $prefix . '_' . uniqid() . '.' . $ext;
-    $dest     = UPLOAD_DIR . $filename;
-
-    if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        http_response_code(500);
-        echo json_encode(['error' => 'Failed to save file']);
-        exit;
-    }
+if (!move_uploaded_file($file['tmp_name'], $dest)) {
+    http_response_code(500);
+    echo json_encode(['error' => 'Failed to save file']);
+    exit;
 }
 
 // ── Insert into DB ────────────────────────────────────────────────────────────
