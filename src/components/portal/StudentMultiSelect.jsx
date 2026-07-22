@@ -58,7 +58,10 @@ export function StudentMultiSelect({
       </button>
 
       {open && !disabled && (
-        <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-white/15 bg-gray-900 shadow-2xl shadow-black/40 overflow-hidden">
+        <div
+          className="absolute z-[100] mt-1.5 w-full rounded-xl border border-white/20 shadow-2xl shadow-black/60 overflow-hidden"
+          style={{ backgroundColor: "#0b1626" }}
+        >
           <div className="p-2 border-b border-white/10">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -80,7 +83,7 @@ export function StudentMultiSelect({
                   type="button"
                   key={s.enrollment_no}
                   onClick={() => toggle(s.enrollment_no)}
-                  className="w-full flex items-center gap-3 px-3 py-2 hover:bg-white/5 transition-colors text-left"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/10 transition-colors text-left"
                 >
                   <span
                     className={`h-4 w-4 rounded flex items-center justify-center flex-shrink-0 border ${

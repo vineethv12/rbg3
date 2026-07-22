@@ -1142,7 +1142,6 @@ export default function AdminStudentPortal() {
         <div className="space-y-6">
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
             <h2 className="text-white font-bold text-lg flex items-center gap-2"><Plus className="h-5 w-5 text-secondary" /> Create Franchise Account</h2>
-            <p className="text-white/50 text-sm">Center ID is auto-generated from the name (e.g. "Mumbai Andheri" → <span className="font-mono text-secondary">MUMBAI</span>).</p>
             <form onSubmit={handleCreateCenter} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 { label: "Center Name", key: "name", placeholder: "e.g. Bangalore Center", type: "text", req: true },

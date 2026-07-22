@@ -1,4 +1,4 @@
--- ============================================================
+Brochure-- ============================================================
 --  Rabbi Global Academy — FULL DATABASE EXPORT (schema + data)
 --  Generated: 2026-07-22
 --  Usage: phpMyAdmin → select your database → SQL tab → paste → Go

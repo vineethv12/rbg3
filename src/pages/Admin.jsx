@@ -1881,7 +1881,6 @@ export function Admin() {
                   <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Register URL (Google Form)</label>
                   <input type="url" value={evtForm.register_url} onChange={evtField("register_url")} placeholder="https://forms.google.com/..."
                     className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-white placeholder-white/25 text-sm focus:outline-none focus:border-secondary/60" />
-                  <p className="text-white/30 text-[10px] mt-0.5">Leave blank → button shows as "Coming Soon" (disabled).</p>
                 </div>
                 <div>
                   <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Brochure</label>
@@ -1898,7 +1897,6 @@ export function Admin() {
                     <div>
                       <input type="url" value={evtForm.brochure_url} onChange={evtField("brochure_url")} placeholder="https://yourdomain.com/brochure.pdf"
                         className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-white placeholder-white/25 text-sm focus:outline-none focus:border-secondary/60" />
-                      <p className="text-white/30 text-[10px] mt-0.5">Leave blank → Download Brochure button is hidden.</p>
                     </div>
                   ) : (
                     <div>
