@@ -127,5 +127,37 @@
     "role": "franchise",
     "center_id": "RGA-TEST",
     "created_at": "2026-07-11T11:29:28.357Z"
+  },
+  {
+    "login_id": "BANGLORE",
+    "name": "banglore",
+    "email": "",
+    "photo": "",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "role": "franchise",
+    "center_id": "BANGLORE",
+    "created_at": "2026-07-21T14:14:12.496Z"
+  },
+  {
+    "login_id": "BANGLORE-ASDAS-01",
+    "name": "asdas",
+    "email": "",
+    "role": "student",
+    "center_id": "BANGLORE",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "created_at": "2026-07-21T14:15:00.577Z"
+  },
+  {
+    "login_id": "TEST",
+    "name": "test",
+    "email": "",
+    "photo": "",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "role": "franchise",
+    "center_id": "TEST",
+    "created_at": "2026-07-22T15:58:41.778Z"
   }
 ]

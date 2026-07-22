@@ -6,3 +6,9 @@ id = "EAyS8lMt8KT1szcDjbXOS"
 uri = "file://attached_assets/exports/rabbi-global-academy-source.zip"
 type = "unspecified"
 title = "Rabbi Global Academy — Clean Source Code"
+
+[[outputs]]
+id = "GiHLZjFdswo2qHca68cQx"
+uri = "file://attached_assets/exports/rabbi-global-academy-full-database.sql"
+type = "unspecified"
+title = "Rabbi Global Academy — Full Database (Schema + Data)"

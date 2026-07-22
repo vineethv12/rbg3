@@ -67,5 +67,28 @@
     "notes": "",
     "created_at": "2026-07-11T11:05:48.193Z",
     "updated_at": "2026-07-21T13:40:38.580Z"
+  },
+  {
+    "enrollment_no": "BANGLORE-ASDAS-01",
+    "name": "asdas",
+    "center_id": "BANGLORE",
+    "level": "Beginner",
+    "status": "active",
+    "reg_no": "asdas",
+    "join_date": "2026-07-21",
+    "dob": "2026-07-10",
+    "father_name": "asda",
+    "mother_contact": "asd",
+    "mobile": "4353453498",
+    "anniversary": null,
+    "photo": null,
+    "address": "dsada",
+    "blood_group": "",
+    "gender": "Female",
+    "parent_name": "",
+    "parent_contact": "",
+    "email": null,
+    "notes": "",
+    "created_at": "2026-07-21T14:15:00.576Z"
   }
 ]
