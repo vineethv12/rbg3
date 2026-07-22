@@ -1266,9 +1266,7 @@ export function Admin() {
 
     const Header = ({ title, sub }) => (
       <div className="text-center mb-8">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-secondary/15 border border-secondary/30 mb-4">
-          <Film className="h-8 w-8 text-secondary" />
-        </div>
+        <img src="/images/rabbi-logo-badge.webp" alt="Rabbi Global Academy" className="inline-block h-20 w-20 object-contain drop-shadow-lg mb-4" />
         <h1 className="text-2xl font-bold text-white">{title}</h1>
         <p className="text-white/50 text-sm mt-1">{sub}</p>
       </div>
@@ -1381,7 +1379,7 @@ export function Admin() {
       <div className="min-h-screen flex items-center justify-center p-4" style={bgStyle}>
         <Seo title="Admin" path="/admin" noindex />
         <div className="w-full max-w-sm">
-          <Header title="Gallery Admin" sub="Rabbi Global Academy" />
+          <Header title="Admin" sub="Rabbi Global Academy" />
           <form onSubmit={handleLogin} className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4 backdrop-blur-sm">
             <div>
               <label className={labelCls}>Admin Password</label>
