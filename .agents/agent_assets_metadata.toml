@@ -18,3 +18,9 @@ id = "AQhBMb3Af0-kALTkusmmI"
 uri = "file://attached_assets/exports/rabbi-global-academy-clean-database.sql"
 type = "unspecified"
 title = "Rabbi Global Academy — Clean Reset Database (No Data)"
+
+[[outputs]]
+id = "p7cCkJvhIWjdwhJv6OUEq"
+uri = "file://attached_assets/exports/restore-gallery-home-franchises.sql"
+type = "unspecified"
+title = "Restore SQL — gallery, home images, franchises"
