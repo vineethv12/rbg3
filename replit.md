@@ -1,40 +1,52 @@
 # Rabbi Global Academy
 
-A React + Vite website for Karnataka's premier abacus academy, with a Node.js/Express backend that uses local JSON files for data storage.
+A React + Vite website for Karnataka's premier abacus academy.
 
-## Tech Stack
+## Stack
+
 - **Frontend**: React 18, Vite, Tailwind CSS v3, Radix UI, React Router v6
-- **Backend**: Node.js + Express (`api-server.js`), JSON file storage (no database required)
+- **Backend**: Node.js + Express (`api-server.js`) — stores data in JSON files under `data/`
+- **No database required** — all persistence is JSON file-based
 
-## Running the App
+## How to run
 
 Two workflows run in parallel:
 
 | Workflow | Command | Port |
 |---|---|---|
 | Backend API | `node api-server.js` | 3001 |
-| Start application | `npm run dev` | 5000 |
+| Start application | `npm run dev` | 5000 (proxies `/api` → 3001) |
 
-The Vite dev server proxies `/api/*` and `/uploads/*` to the Express backend on port 3001.
+Start both with the **Run** button, or restart them individually from the Workflows panel.
 
-## Key Directories
+The frontend is visible at port 5000 (mapped to external port 80).
 
-- `src/pages/` — Page components (Home, About, Courses, Gallery, Contact, etc.)
-- `src/components/` — Shared UI components
-- `src/contexts/` — React contexts
-- `data/` — JSON files used as the data store by the API server
-- `public/images/` — Place site images here (hero, founders, gallery, etc.)
+## Folder structure
 
-## Admin Panel
+```
+src/
+  pages/       # Page components (Home, About, Courses, Admin, etc.)
+  components/  # Shared UI components
+  contexts/    # React contexts
+  hooks/       # Custom hooks
+  lib/         # Utilities
+data/          # JSON data files (events, gallery, enquiries, franchise, portal users…)
+public/images/ # Static image assets
+api-server.js  # Express backend (2200+ lines) — handles all /api/* routes
+db/            # SQL schema (legacy reference — not used; backend is JSON-based)
+public-api/    # PHP API files (legacy reference — not used; backend is Node.js)
+```
 
-An admin panel is available at `/admin`. Default password: set via `ADMIN_PASSWORD` environment variable (defaults to a hardcoded value in `api-server.js`).
+## Admin access
 
-## Images
+Default admin password is set in `api-server.js` (`ADMIN_PASSWORD`). Override via the `ADMIN_PASSWORD` environment variable (recommended for production).
 
-Place images in `public/images/` matching paths used in source code:
-- `public/images/hero/` — Hero section
-- `public/images/founders/` — Founder & award photos
-- `public/images/gallery/` — Gallery photos
-- `public/images/franchises/` — Franchise partner photos
+## Deployment
 
-## User Preferences
+The Express server also serves the built frontend in production:
+- Build: `npm run build`
+- Run: `PORT=5000 node api-server.js`
+
+## User preferences
+
+<!-- Add any remembered preferences here -->
