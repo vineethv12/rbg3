@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { MessageSquare, Send, X, AlertCircle } from "lucide-react";
 
 export function waPhone(s) {
@@ -14,22 +15,22 @@ export const WA_TEMPLATES = [
   {
     key: "progress",
     label: "Progress Update",
-    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nThis is an update regarding *${s.name}* (Enrollment: ${s.enrollment_no}).\n\n`,
+    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nThis is an update regarding *${s.name}* (Student ID: ${s.enrollment_no}).\n\n`,
   },
   {
     key: "attendance",
     label: "Attendance Query",
-    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nWe noticed *${s.name}* (Enrollment: ${s.enrollment_no}) has been missing classes recently. Kindly let us know if there is any concern we can help with.\n\n`,
+    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nWe noticed *${s.name}* (Student ID: ${s.enrollment_no}) has been missing classes recently. Kindly let us know if there is any concern we can help with.\n\n`,
   },
   {
     key: "fee",
     label: "Fee Reminder",
-    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nThis is a gentle reminder regarding the pending fee for *${s.name}* (Enrollment: ${s.enrollment_no}). Kindly complete the payment at the earliest.\n\nThank you.`,
+    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nThis is a gentle reminder regarding the pending fee for *${s.name}* (Student ID: ${s.enrollment_no}). Kindly complete the payment at the earliest.\n\nThank you.`,
   },
   {
     key: "query",
     label: "General Query",
-    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nRegarding *${s.name}* (Enrollment: ${s.enrollment_no}):\n\n`,
+    build: s => `Dear Parent,\n\nGreetings from Rabbi Global Academy.\n\nRegarding *${s.name}* (Student ID: ${s.enrollment_no}):\n\n`,
   },
 ];
 
@@ -38,7 +39,7 @@ export function WhatsAppModal({ student, onClose }) {
   useEffect(() => { setMessage(student ? WA_TEMPLATES[0].build(student) : ""); }, [student?.enrollment_no]);
   if (!student) return null;
   const phone = waPhone(student);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
       <div className="bg-gray-900 border border-white/15 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
         <div className="flex items-start justify-between">
@@ -97,6 +98,7 @@ export function WhatsAppModal({ student, onClose }) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

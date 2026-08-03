@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Upload, Trash2, LogOut, Image, Plus, AlertCircle, CheckCircle,
   Loader2, Eye, Calendar, Tag, Video, Play, Film, Trophy, Edit2, X, ChevronDown,
@@ -248,8 +249,17 @@ export function Admin() {
   const [rpError, setRpError]           = useState("");
   const [rpSuccess, setRpSuccess]       = useState("");
 
-  // top-level section
-  const [section, setSection]           = useState("gallery");
+  // top-level section — synced to the URL so the browser back button works
+  const [searchParams, setSearchParams] = useSearchParams();
+  const VALID_SECTIONS = ["gallery", "home_page", "events", "news", "franchises", "videos", "enquiries", "portal_users"];
+  const rawSection = searchParams.get("section");
+  const section = VALID_SECTIONS.includes(rawSection) ? rawSection : "gallery";
+  const setSection = (val) => setSearchParams(prev => {
+    const p = new URLSearchParams(prev);
+    p.set("section", val);
+    if (val !== "portal_users") p.delete("ptab");
+    return p;
+  });
   const [homeSubTab, setHomeSubTab]     = useState("hero");
 
   // ── Gallery state ─────────────────────────────────────────────────────────
@@ -1776,12 +1786,20 @@ export function Admin() {
 
           {/* Event form */}
           <div className="space-y-4" ref={evtFormRef}>
-            <h2 className="text-white font-bold text-lg flex items-center gap-2">
-              {editingEvt ? <Edit2 className="h-5 w-5 text-secondary" /> : <Plus className="h-5 w-5 text-secondary" />}
-              {editingEvt ? "Edit Event" : "Add New Event"}
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-white font-bold text-lg flex items-center gap-2">
+                {editingEvt ? <Edit2 className="h-5 w-5 text-secondary" /> : <Plus className="h-5 w-5 text-secondary" />}
+                {editingEvt ? "Edit Event" : "Add New Event"}
+              </h2>
+              {editingEvt && (
+                <button type="button" onClick={cancelEditEvent}
+                  className="flex items-center gap-1.5 text-sm font-semibold text-secondary hover:text-secondary/80 transition-colors">
+                  <X className="h-4 w-4" /> Back to Add Event
+                </button>
+              )}
+            </div>
 
-            <form onSubmit={handleEvtSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm">
+            <form onSubmit={handleEvtSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm" autoComplete="off">
 
               {/* Date pickers */}
               <div className="grid grid-cols-2 gap-2">
@@ -2031,7 +2049,7 @@ export function Admin() {
               {editingNews ? "Edit News Post" : "Add News Post"}
             </h2>
 
-            <form onSubmit={handleNewsSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm">
+            <form onSubmit={handleNewsSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm" autoComplete="off">
 
               {/* Category + Date */}
               <div className="grid grid-cols-2 gap-2">
@@ -2221,7 +2239,7 @@ export function Admin() {
               {editingFranchise ? "Edit Franchise" : "Add Franchise"}
             </h2>
 
-            <form onSubmit={handleFranchiseSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm">
+            <form onSubmit={handleFranchiseSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm" autoComplete="off">
 
               <div>
                 <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Academy Name *</label>
@@ -2371,7 +2389,7 @@ export function Admin() {
               {editingVid ? "Edit Lesson" : "Add New Lesson"}
             </h2>
 
-            <form onSubmit={handleVidSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm">
+            <form onSubmit={handleVidSave} className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-sm" autoComplete="off">
               <Alert type={vidMsg.type} message={vidMsg.text} />
 
               <div>

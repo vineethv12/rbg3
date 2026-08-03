@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "month": "July",
+    "day": "23",
+    "date_range": "to August 5, 2026",
+    "badge": "",
+    "status_label": "Coming Soon",
+    "status_type": "soon",
+    "title": "Rabbi Global Academy",
+    "subtitle": "",
+    "description": "",
+    "venue": "asdas",
+    "format": "asd",
+    "participants": "1212",
+    "register_url": "",
+    "register_label": "Register Now",
+    "brochure_url": "",
+    "deadline": "",
+    "event_date": "2026-07-23",
+    "is_active": 1
+  }
+]

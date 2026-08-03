@@ -1,0 +1,1 @@
+- [Tab state in URL](tab-url-sync.md) — portal/admin tabs must be URL-synced (`section`, `ptab`, `tab` params) with allowlist validation, so browser back works and bad params don't blank the page.

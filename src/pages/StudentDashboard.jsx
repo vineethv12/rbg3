@@ -189,6 +189,7 @@ export function StudentDashboard() {
 
   const [reports, setReports] = useState([]);
   const [videos, setVideos]   = useState([]);
+  const [videoDateFilter, setVideoDateFilter] = useState("");
   const [notifs, setNotifs]         = useState([]);
   const [expandedNotifId, setExpandedNotifId] = useState(null);
   const [localReadIds, setLocalReadIds] = useState(new Set());
@@ -691,51 +692,119 @@ export function StudentDashboard() {
                   </div>
                 </div>
 
-                {videos.length === 0 ? (
-                  <div className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl p-16 text-center backdrop-blur-sm">
-                    <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4 border border-white/10">
-                      <Video className="h-6 w-6 text-white/20" />
+                <div className="flex items-start gap-2.5 bg-amber-500/5 border border-amber-500/15 rounded-xl px-4 py-3 text-amber-300/80 text-xs leading-relaxed">
+                  <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                  <span>Videos shared by your center are available for <b>7 days</b> from the upload date, after which they are automatically deleted. Watch them before they expire!</span>
+                </div>
+
+                {videos.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 bg-[#0f1c2e]/80 border border-white/10 rounded-xl px-3 py-2">
+                      <CalendarIcon className="h-4 w-4 text-white/40" />
+                      <span className="text-white/50 text-xs font-semibold uppercase tracking-wider">Uploaded on</span>
+                      <input type="date" value={videoDateFilter} onChange={e => setVideoDateFilter(e.target.value)}
+                        onClick={e => { try { e.target.showPicker?.(); } catch (_) {} }}
+                        className="bg-transparent text-white text-sm focus:outline-none cursor-pointer [color-scheme:dark]" />
                     </div>
-                    <p className="text-white/60 font-medium">No videos available at the moment.</p>
-                  </div>
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {videos.map(v => (
-                      <div key={v.id} className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl overflow-hidden backdrop-blur-sm group hover:border-white/10 hover:bg-white/[0.02] transition-all duration-300 shadow-lg">
-                        <div className="aspect-video relative bg-[#08121f]">
-                          {v.thumbnail_url ? (
-                            <img src={`/uploads/videos/${v.thumbnail_url}`} alt={v.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
-                          ) : (
-                            <div className="absolute inset-0 flex items-center justify-center">
-                              <Video className="h-10 w-10 text-white/10" />
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#08121f] via-transparent to-transparent" />
-                          
-                          <a href={v.video_url} target="_blank" rel="noopener noreferrer" 
-                            className="absolute inset-0 flex items-center justify-center group/play">
-                            <div className="h-14 w-14 rounded-full bg-secondary/90 text-primary flex items-center justify-center transform scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100 transition-all shadow-xl shadow-secondary/20">
-                              <PlayCircle className="h-6 w-6" />
-                            </div>
-                          </a>
-                          
-                          <div className="absolute bottom-3 left-3 right-3 flex justify-between items-end">
-                            <span className="bg-black/60 backdrop-blur text-white text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wider">{v.level}</span>
-                            {v.duration && <span className="bg-black/60 backdrop-blur text-white/80 text-[10px] px-2 py-1 rounded-md font-mono">{v.duration}</span>}
-                          </div>
-                        </div>
-                        <div className="p-5">
-                          <h3 className="font-semibold text-white text-base mb-1 line-clamp-1 group-hover:text-secondary transition-colors" title={v.title}>{v.title}</h3>
-                          <div className="flex items-center gap-2 text-xs text-white/40 mb-3 font-medium">
-                            <CalendarIcon className="h-3 w-3" />
-                            {formatDate(v.published_date)}
-                          </div>
-                          {v.description && <p className="text-white/60 text-sm line-clamp-2 leading-relaxed">{v.description}</p>}
-                        </div>
-                      </div>
-                    ))}
+                    {videoDateFilter && (
+                      <button onClick={() => setVideoDateFilter("")}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-secondary hover:text-secondary/80 transition-colors">
+                        <X className="h-3.5 w-3.5" /> Show all
+                      </button>
+                    )}
                   </div>
                 )}
+
+                {(() => {
+                  const sorted = [...videos].sort((a, b) => (a.uploaded_at || "") < (b.uploaded_at || "") ? 1 : -1);
+                  const shown = videoDateFilter
+                    ? sorted.filter(v => (v.uploaded_at || "").slice(0, 10) === videoDateFilter)
+                    : sorted;
+                  const fmtDT = iso => iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "—";
+                  if (videos.length === 0) return (
+                    <div className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl p-16 text-center backdrop-blur-sm">
+                      <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-4 border border-white/10">
+                        <Video className="h-6 w-6 text-white/20" />
+                      </div>
+                      <p className="text-white/60 font-medium">No videos available at the moment.</p>
+                      <p className="text-white/30 text-sm mt-1">Videos your center shares with you will appear here.</p>
+                    </div>
+                  );
+                  if (shown.length === 0) return (
+                    <div className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl p-10 text-center backdrop-blur-sm">
+                      <p className="text-white/50 font-medium">No videos uploaded on this date.</p>
+                      <button onClick={() => setVideoDateFilter("")} className="text-secondary text-sm font-semibold mt-2 hover:underline">Show all videos</button>
+                    </div>
+                  );
+                  const dayLabel = iso => {
+                    if (!iso) return "Unknown date";
+                    const d = new Date(iso);
+                    const today = new Date(); today.setHours(0, 0, 0, 0);
+                    const that = new Date(d); that.setHours(0, 0, 0, 0);
+                    const diff = Math.round((today - that) / 86400000);
+                    const full = d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+                    if (diff === 0) return `Today — ${full}`;
+                    if (diff === 1) return `Yesterday — ${full}`;
+                    return full;
+                  };
+                  const groups = [];
+                  for (const v of shown) {
+                    const key = (v.uploaded_at || "").slice(0, 10);
+                    const g = groups[groups.length - 1];
+                    if (g && g.key === key) g.items.push(v);
+                    else groups.push({ key, label: dayLabel(v.uploaded_at), items: [v] });
+                  }
+                  return (
+                    <div className="space-y-10 max-w-3xl">
+                      {groups.map(g => (
+                        <div key={g.key}>
+                          <div className="flex items-center gap-3 mb-4">
+                            <div className="h-9 w-9 rounded-xl bg-secondary/10 border border-secondary/25 flex items-center justify-center flex-shrink-0">
+                              <CalendarIcon className="h-4 w-4 text-secondary" />
+                            </div>
+                            <h3 className="text-white font-bold text-lg sm:text-xl tracking-wide">{g.label}</h3>
+                            <div className="flex-1 h-px bg-white/10" />
+                            <span className="text-white/30 text-xs font-semibold flex-shrink-0">{g.items.length} video{g.items.length > 1 ? "s" : ""}</span>
+                          </div>
+                          <div className="space-y-6">
+                      {g.items.map(v => {
+                        const msLeft = v.expires_at ? (new Date(v.expires_at) - Date.now()) : 0;
+                        const daysLeft = Math.max(0, Math.floor(msLeft / 86400000));
+                        const hoursLeft = Math.max(0, Math.floor((msLeft % 86400000) / 3600000));
+                        const expiringSoon = msLeft < 86400000;
+                        const leftLabel = msLeft <= 0 ? "Expired" : daysLeft > 0 ? `${daysLeft}d ${hoursLeft}h left` : `${hoursLeft}h left`;
+                        return (
+                          <div key={v.id} className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl overflow-hidden backdrop-blur-sm hover:border-white/10 transition-all duration-300 shadow-lg">
+                            <div className="aspect-video relative bg-black">
+                              <video controls preload="metadata" playsInline className="w-full h-full" src={v.url}>
+                                Your browser does not support video playback.
+                              </video>
+                            </div>
+                            <div className="p-5 space-y-3">
+                              <div className="flex items-start justify-between gap-3">
+                                <h3 className="font-semibold text-white text-lg leading-snug" title={v.title}>{v.title}</h3>
+                                <span className={`flex-shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md border ${expiringSoon ? "bg-rose-500/10 border-rose-500/25 text-rose-300" : "bg-amber-500/10 border-amber-500/25 text-amber-300"}`}>
+                                  <AlertCircle className="h-3 w-3" /> {leftLabel}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/40 font-medium">
+                                <span className="flex items-center gap-1.5"><CalendarIcon className="h-3 w-3" /> Uploaded at {v.uploaded_at ? new Date(v.uploaded_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }) : "—"}</span>
+                                <span className="flex items-center gap-1.5"><X className="h-3 w-3" /> Deletes {fmtDT(v.expires_at)}</span>
+                              </div>
+                              <a href={v.url} target="_blank" rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-secondary hover:text-secondary/80 transition-colors">
+                                <PlayCircle className="h-3.5 w-3.5" /> Open full screen
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ClipboardList, Maximize2, Search, X } from "lucide-react";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -253,7 +254,9 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
   );
 
   if (fullscreen) {
-    return (
+    // Rendered through a portal so no ancestor transform/filter/backdrop-blur
+    // can trap the fixed overlay inside the page layout.
+    return createPortal(
       <div className="fixed inset-0 z-[9999] bg-[#081426] flex flex-col">
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 bg-[#0f1c2e]">
           <h2 className="text-white font-bold text-lg flex items-center gap-2">
@@ -273,7 +276,8 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
           {alert}
           {footer}
         </form>
-      </div>
+      </div>,
+      document.body
     );
   }
 

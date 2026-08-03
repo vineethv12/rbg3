@@ -1,0 +1,49 @@
+[
+  {
+    "id": 1,
+    "center_id": "KANNUR",
+    "event_name": "NLC 2026 Test",
+    "filename": "event_1785739226961_b1946630.xlsx",
+    "original_name": "NLC_2026_Registration_Form_1785737908611.xlsx",
+    "uploaded_at": "2026-08-03T06:40:26.973Z",
+    "headers": [
+      "S.NO",
+      "STUDENT NAME",
+      "GENDER",
+      "DATE OF BIRTH",
+      "PARENT NAME",
+      "WHATSAPP NO",
+      "PLACE OF CENTRE",
+      "ALREADY APPEARED FOR LAST YEAR COMPETITION? (Y/N)",
+      "IF YES WHICH LEVEL",
+      "LEVEL COMPLETED AS OF 11TH APRIL 2026",
+      "PARTICIPATING LEVEL IN COMP/NLC",
+      "NLC PARTICIPATING LEVEL - CENTRE EXAM DATE",
+      "PAYMENT DATE",
+      "PAYMENT MODE (UPI/BANK)",
+      "AMOUNT PAID",
+      "TOTAL AMOUNT"
+    ],
+    "rows": [
+      [
+        "2",
+        "asda",
+        "asd",
+        "16.06.2015",
+        "asd",
+        "9999999999",
+        "adsas",
+        "y",
+        "STARTERS",
+        "RIDERS",
+        "RIDERS",
+        "11.04.2026",
+        "11.05.2026",
+        "UPI",
+        "1300",
+        ""
+      ]
+    ],
+    "count": 1
+  }
+]

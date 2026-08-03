@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Fragment } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   LogOut, Plus, Upload, Download, Users, CheckCircle, UserCheck,
@@ -11,6 +12,7 @@ import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx"
 import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
+import { EventRegTable, EventRegFullscreen, FullscreenButton } from "../components/portal/EventRegDetails.jsx";
 
 const API_BASE = "/api";
 
@@ -35,6 +37,64 @@ const LEVELS = ["Beginner", "Starter", "Mover", "Riser", "Racer", "Flyer", "Achi
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 const GENDERS = ["Male", "Female", "Other"];
 const STATUS_OPTIONS = ["active", "inactive", "completed"];
+function StudentDetailModal({ student, onClose }) {
+  if (!student) return null;
+  const s = student;
+  const rows = [
+    ["Student ID", s.enrollment_no, true],
+    ["Registration No.", s.reg_no, true],
+    ["Name", s.name],
+    ["Father's Name", s.father_name],
+    ["Mother's Name", s.mother_contact],
+    ["Date of Birth", s.dob],
+    ["Gender", s.gender],
+    ["Blood Group", s.blood_group],
+    ["Level", s.level],
+    ["Status", s.status],
+    ["Mobile", s.mobile],
+    ["Parent Name", s.parent_name],
+    ["Parent Contact", s.parent_contact],
+    ["Email", s.email],
+    ["Anniversary", s.anniversary],
+    ["Joined", fmtDt(s.join_date || s.created_at)],
+  ];
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75" onClick={onClose}>
+      <div className="bg-gray-900 border border-white/15 rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-gray-900 border-b border-white/10 px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {s.photo ? (
+              <img src={`/uploads/students/${s.photo}`} alt={s.name} className="h-11 w-11 rounded-full object-cover border border-white/15" />
+            ) : (
+              <div className="h-11 w-11 rounded-full bg-secondary/10 border border-secondary/20 flex items-center justify-center text-secondary font-bold">
+                {(s.name || "?").charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div>
+              <h3 className="text-white font-bold">{s.name}</h3>
+              <p className="text-white/40 text-xs font-mono">{s.enrollment_no}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+          {rows.map(([label, value, mono]) => (
+            <div key={label}>
+              <p className="text-[10px] font-semibold text-white/40 uppercase tracking-widest mb-0.5">{label}</p>
+              <p className={`text-sm ${value ? "text-white" : "text-white/25"}${mono ? " font-mono text-secondary" : ""}`}>{value || "—"}</p>
+            </div>
+          ))}
+          <div className="sm:col-span-2">
+            <p className="text-[10px] font-semibold text-white/40 uppercase tracking-widest mb-0.5">Address</p>
+            <p className={`text-sm ${s.address ? "text-white" : "text-white/25"}`}>{s.address || "—"}</p>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 const STATUS_COLORS = {
   active:    "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
   inactive:  "bg-amber-500/10 text-amber-400 border-amber-500/20",
@@ -82,7 +142,7 @@ function Alert({ type, msg }) {
 
 function ConfirmDeleteModal({ target, loading, onConfirm, onCancel }) {
   if (!target) return null;
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/80 backdrop-blur-sm">
       <div className="bg-[#0f1c2e] border border-rose-500/20 rounded-2xl p-6 max-w-sm w-full space-y-6 shadow-2xl shadow-rose-900/20">
         <div className="flex flex-col items-center text-center gap-3">
@@ -118,7 +178,8 @@ function ConfirmDeleteModal({ target, loading, onConfirm, onCancel }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -222,6 +283,7 @@ export function FranchiseDashboard() {
   const [photoFile, setPhotoFile]   = useState(null);
   const [waStudent, setWaStudent]   = useState(null);
   const [historyStudent, setHistoryStudent] = useState(null);
+  const [viewStudent, setViewStudent] = useState(null);
 
   // ── Level promotion ──
   const [promoteStudent, setPromoteStudent] = useState(null);
@@ -273,6 +335,19 @@ export function FranchiseDashboard() {
   const [vidFile, setVidFile]     = useState(null);
   const [vidStudents, setVidStudents] = useState([]);
   const [vidSaving, setVidSaving] = useState(false);
+  const [vidProgress, setVidProgress] = useState(0);
+
+  // Event bulk registration
+  const [evTmpl, setEvTmpl] = useState(null);
+  const [evRegs, setEvRegs] = useState([]);
+  const [evFile, setEvFile] = useState(null);
+  const evFileRef = useRef(null);
+  const [evUploading, setEvUploading] = useState(false);
+  const [evMsg, setEvMsg] = useState({ type: "", text: "" });
+  const [evExpanded, setEvExpanded] = useState(null);
+  const [evDeleting, setEvDeleting] = useState(null);
+  const [evFullId, setEvFullId] = useState(null);
+  const [evRowDeleting, setEvRowDeleting] = useState(null); // { regId, rowIndex }
   const [vidMsg, setVidMsg]       = useState({ type: "", text: "" });
   const vidFileRef = useRef();
 
@@ -296,6 +371,7 @@ export function FranchiseDashboard() {
   useEffect(() => {
     if (tab === "reports") loadRecentReports();
     if (tab === "videos") loadVideos();
+    if (tab === "events") loadEventData();
     if (tab === "notifications") loadInbox();
   }, [tab]);
 
@@ -399,7 +475,7 @@ export function FranchiseDashboard() {
         setFormMsg({ type: "success", text: "Student updated." });
       } else {
         setStudents(prev => [data.student, ...prev]);
-        setFormMsg({ type: "success", text: `Added! Enrollment: ${data.enrollment_no}` });
+        setFormMsg({ type: "success", text: `Added! Student ID: ${data.enrollment_no}` });
       }
       setForm(BLANK_STUDENT); setPhotoFile(null); setEditEnroll("");
       if (photoRef.current) photoRef.current.value = "";
@@ -412,7 +488,7 @@ export function FranchiseDashboard() {
       type: "student",
       title: "Delete Student",
       subtitle: "Are you sure you want to permanently remove this student?",
-      rows: [["Name", name], ["Enrollment No", enrollment_no], ["Level", level || "—"]],
+      rows: [["Name", name], ["Student ID", enrollment_no], ["Level", level || "—"]],
       enrollment_no,
     });
   }
@@ -522,6 +598,99 @@ export function FranchiseDashboard() {
       await loadStudents();
     } catch (err) { setUploadMsg({ type: "error", text: err.message }); }
     finally { setUploading(false); }
+  }
+
+  async function loadEventData() {
+    try {
+      const [t, r] = await Promise.all([
+        apiFetch("portal_event_template.php?meta=1"),
+        apiFetch("portal_event_regs.php"),
+      ]);
+      setEvTmpl(t && t.filename ? t : null);
+      setEvRegs(Array.isArray(r) ? r : []);
+    } catch (_) { }
+  }
+  async function downloadEventTemplate() {
+    setEvMsg({ type: "", text: "" });
+    try {
+      const res = await fetch(`${API_BASE}/portal_event_template.php`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) {
+        let msg = "Download failed";
+        try { msg = (await res.json()).error || msg; } catch { }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = (evTmpl && evTmpl.original_name) || "event_registration_template.xlsx";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) { setEvMsg({ type: "error", text: err.message }); }
+  }
+  async function handleEventUpload(e) {
+    e.preventDefault();
+    setEvMsg({ type: "", text: "" });
+    if (!evFile) { setEvMsg({ type: "error", text: "Choose the filled Excel file." }); return; }
+    setEvUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", evFile);
+      const data = await apiFetch("portal_event_regs.php", { method: "POST", body: fd });
+      setEvMsg({
+        type: "success",
+        text: data.parsed
+          ? `Uploaded — ${data.count} registration(s) detected.`
+          : "Uploaded. (Could not auto-read rows from the file, but the file was saved and the admin can view it.)",
+      });
+      setEvFile(null);
+      if (evFileRef.current) evFileRef.current.value = "";
+      loadEventData();
+    } catch (err) { setEvMsg({ type: "error", text: err.message }); }
+    finally { setEvUploading(false); }
+  }
+  async function downloadEventRegFile(r) {
+    try {
+      const res = await fetch(`${API_BASE}/portal_event_regs_file.php?id=${r.id}`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = r.original_name || "registrations.xlsx";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) { setEvMsg({ type: "error", text: err.message }); }
+  }
+  async function handleEventRowDelete(regId, rowIndex) {
+    if (!window.confirm("Delete this registration entry?")) return;
+    setEvRowDeleting({ regId, rowIndex });
+    try {
+      await apiFetch("portal_event_regs.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: regId, row_index: rowIndex }),
+      });
+      setEvRegs(prev => prev.map(r => r.id === regId
+        ? { ...r, rows: r.rows.filter((_, i) => i !== rowIndex), count: r.count - 1 }
+        : r));
+    } catch (err) { setEvMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setEvRowDeleting(null); }
+  }
+  async function handleEventRegDelete(id) {
+    if (!window.confirm("Delete this uploaded registration file?")) return;
+    setEvDeleting(id);
+    try {
+      await apiFetch("portal_event_regs.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      setEvRegs(prev => prev.filter(r => r.id !== id));
+    } catch (err) { setEvMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setEvDeleting(null); }
   }
 
   async function downloadTemplate() {
@@ -643,13 +812,28 @@ export function FranchiseDashboard() {
       fd.append("file", vidFile);
       fd.append("title", vidTitle);
       fd.append("students", JSON.stringify(vidStudents));
-      await apiFetch("portal_videos.php", { method: "POST", body: fd });
-      setVidMsg({ type: "success", text: "Video uploaded — auto-deletes 3 days after upload." });
+      setVidProgress(0);
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${API_BASE}/portal_videos.php`);
+        xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
+        xhr.upload.onprogress = ev => { if (ev.lengthComputable) setVidProgress(Math.round((ev.loaded / ev.total) * 100)); };
+        xhr.onload = () => {
+          try {
+            const d = JSON.parse(xhr.responseText);
+            if (xhr.status >= 200 && xhr.status < 300 && !d.error) resolve(d);
+            else reject(new Error(d.error || `Server error ${xhr.status}`));
+          } catch { reject(new Error("Invalid server response")); }
+        };
+        xhr.onerror = () => reject(new Error("Upload failed — check your connection."));
+        xhr.send(fd);
+      });
+      setVidMsg({ type: "success", text: "Video uploaded — it stays available for 7 days, then auto-deletes." });
       setVidTitle(""); setVidFile(null); setVidStudents([]);
       if (vidFileRef.current) vidFileRef.current.value = "";
       loadVideos();
     } catch (err) { setVidMsg({ type: "error", text: err.message }); }
-    finally { setVidSaving(false); }
+    finally { setVidSaving(false); setVidProgress(0); }
   }
   function handleDeleteVideo(id, title) {
     setVideoDeleteTarget({
@@ -717,6 +901,7 @@ export function FranchiseDashboard() {
     { key: "students",      icon: Users,          label: "Students" },
     { key: "reports",       icon: ClipboardList,  label: "Reports" },
     { key: "videos",        icon: Video,          label: "Videos" },
+    { key: "events",        icon: Calendar,       label: "Events" },
     { key: "notifications", icon: Bell,           label: "Inbox" },
   ];
 
@@ -955,22 +1140,24 @@ export function FranchiseDashboard() {
                 <table className="w-full text-left text-sm whitespace-nowrap">
                   <thead className="bg-white/5 text-white/60 text-[11px] uppercase tracking-wider font-bold">
                     <tr>
-                      <th className="px-5 py-4 first:rounded-tl-xl">Student Info</th>
+                      <th className="px-5 py-4 first:rounded-tl-xl">Student ID</th>
+                      <th className="px-5 py-4">Name</th>
                       <th className="px-5 py-4">Password</th>
-                      <th className="px-5 py-4">Contact</th>
                       <th className="px-5 py-4">Level</th>
-                      <th className="px-5 py-4">Status</th>
+                      <th className="px-5 py-4 hidden md:table-cell">Status</th>
+                      <th className="px-5 py-4 hidden lg:table-cell">Joined</th>
                       <th className="px-5 py-4 last:rounded-tr-xl">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {loading ? (
-                      <tr><td colSpan="6" className="text-center py-12 text-white/40 font-medium"><span className="inline-block h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mb-3"></span><br/>Loading students...</td></tr>
+                      <tr><td colSpan="7" className="text-center py-12 text-white/40 font-medium"><span className="inline-block h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mb-3"></span><br/>Loading students...</td></tr>
                     ) : filtered.length === 0 ? (
-                      <tr><td colSpan="6" className="text-center py-12 text-white/40 font-medium">No students found.</td></tr>
+                      <tr><td colSpan="7" className="text-center py-12 text-white/40 font-medium">No students found.</td></tr>
                     ) : (
                       filtered.slice(0, studVisible).map(s => (
                         <tr key={s.enrollment_no} className="hover:bg-white/[0.02] transition-colors group">
+                          <td className="px-5 py-4 font-mono text-secondary text-xs">{s.enrollment_no}</td>
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
                               {s.photo ? (
@@ -982,7 +1169,6 @@ export function FranchiseDashboard() {
                               )}
                               <div>
                                 <div className="font-bold text-white group-hover:text-secondary transition-colors">{s.name}</div>
-                                <div className="text-xs text-white/40 font-mono mt-0.5">{s.enrollment_no}</div>
                               </div>
                             </div>
                           </td>
@@ -990,20 +1176,22 @@ export function FranchiseDashboard() {
                             <PwCell value={s.password} onSet={() => openEdit(s)} />
                           </td>
                           <td className="px-5 py-4">
-                            <div className="text-white/80">{s.mobile}</div>
-                          </td>
-                          <td className="px-5 py-4">
                             <span className="inline-flex items-center px-2 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-medium text-white/80">
                               {s.level || "—"}
                             </span>
                           </td>
-                          <td className="px-5 py-4">
+                          <td className="px-5 py-4 hidden md:table-cell">
                             <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide border ${STATUS_COLORS[s.status || "active"]}`}>
                               {s.status || "active"}
                             </span>
                           </td>
+                          <td className="px-5 py-4 text-white/30 text-xs hidden lg:table-cell">{fmtDt(s.created_at).split(",")[0]}</td>
                           <td className="px-5 py-4">
                             <div className="flex items-start gap-1.5">
+                              <button onClick={() => setViewStudent(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-secondary/10 text-white/60 hover:text-secondary transition-colors" title="View all details">
+                                <Eye className="h-4 w-4" />
+                                <span className="text-[9px] font-semibold leading-none">View</span>
+                              </button>
                               <button onClick={() => setHistoryStudent(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-secondary/10 text-white/60 hover:text-secondary transition-colors" title="View report history">
                                 <ClipboardList className="h-4 w-4" />
                                 <span className="text-[9px] font-semibold leading-none">History</span>
@@ -1292,6 +1480,17 @@ export function FranchiseDashboard() {
                   <StudentMultiSelect students={students} selected={vidStudents} onChange={setVidStudents} placeholder="Search and select students..." />
                 </div>
                 <Alert type={vidMsg.type} msg={vidMsg.text} />
+                {vidSaving && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs text-white/50">
+                      <span>{vidProgress < 100 ? "Uploading video…" : "Processing…"}</span>
+                      <span className="font-mono">{vidProgress}%</span>
+                    </div>
+                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-full bg-secondary rounded-full transition-all duration-300" style={{ width: `${vidProgress}%` }} />
+                    </div>
+                  </div>
+                )}
                 <button type="submit" disabled={vidSaving} className="px-8 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60 w-full sm:w-auto">
                   {vidSaving ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Upload className="h-5 w-5" />}
                   {vidSaving ? "Uploading..." : "Upload Video"}
@@ -1314,7 +1513,7 @@ export function FranchiseDashboard() {
                         <div className="h-10 w-10 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
                           <Video className="h-5 w-5" />
                         </div>
-                        <button onClick={() => handleDeleteVideo(v.id, v.title)} className="p-2 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors opacity-0 group-hover:opacity-100">
+                        <button onClick={() => handleDeleteVideo(v.id, v.title)} title="Delete video" className="p-2 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -1336,6 +1535,110 @@ export function FranchiseDashboard() {
         )}
 
         {/* ── NOTIFICATIONS ── */}
+        {tab === "events" && (
+          <div className="space-y-8">
+            {/* Template download */}
+            <div className="bg-[#0a1628]/80 border border-white/8 rounded-2xl p-6 sm:p-8 backdrop-blur-sm">
+              <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Calendar className="h-5 w-5 text-secondary" /> Event Registration</h2>
+              <p className="text-white/40 text-sm mb-5">Download the registration template, fill in your students' details, then upload the completed file below.</p>
+              {evTmpl ? (
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-white/5 border border-white/10 rounded-xl px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="text-white font-semibold truncate">{evTmpl.event_name}</p>
+                    <p className="text-white/40 text-xs mt-0.5">Template: {evTmpl.original_name} · Updated {fmtDt(evTmpl.uploaded_at)}</p>
+                  </div>
+                  <button onClick={downloadEventTemplate}
+                    className="flex items-center gap-2 bg-secondary text-[#081b30] font-bold px-5 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all flex-shrink-0">
+                    <Download className="h-4 w-4" /> Download Template
+                  </button>
+                </div>
+              ) : (
+                <div className="bg-white/5 border border-white/10 rounded-xl px-5 py-6 text-center text-white/40 text-sm">
+                  No event registration template has been published yet. Please check back later.
+                </div>
+              )}
+            </div>
+
+            {/* Upload filled sheet */}
+            <div className="bg-[#0a1628]/80 border border-white/8 rounded-2xl p-6 sm:p-8 backdrop-blur-sm">
+              <h3 className="text-white font-bold mb-4 flex items-center gap-2"><Upload className="h-4 w-4 text-secondary" /> Upload Filled Registration Sheet</h3>
+              <form onSubmit={handleEventUpload} className="space-y-4">
+                <label className="flex flex-col items-center justify-center p-8 bg-white/5 hover:bg-white/10 border-2 border-dashed border-white/10 hover:border-secondary/50 rounded-xl transition-all cursor-pointer group">
+                  <div className="h-12 w-12 rounded-full bg-white/5 flex items-center justify-center mb-3 group-hover:bg-secondary/10 transition-colors">
+                    <FileText className="h-6 w-6 text-white/40 group-hover:text-secondary transition-colors" />
+                  </div>
+                  <span className="text-white font-medium mb-1">{evFile ? evFile.name : "Click to choose the filled Excel file"}</span>
+                  <span className="text-white/40 text-xs">XLSX, XLS or CSV (Max 10MB)</span>
+                  <input ref={evFileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e => setEvFile(e.target.files[0])} />
+                </label>
+                <Alert type={evMsg.type} msg={evMsg.text} />
+                <button type="submit" disabled={evUploading}
+                  className="px-8 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60 w-full sm:w-auto">
+                  {evUploading ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Upload className="h-5 w-5" />}
+                  {evUploading ? "Uploading…" : "Upload Registrations"}
+                </button>
+              </form>
+            </div>
+
+            {/* My submissions */}
+            <div className="bg-[#0a1628]/80 border border-white/8 rounded-2xl p-6 sm:p-8 backdrop-blur-sm">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-white font-bold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-secondary" /> My Uploaded Registrations</h3>
+                <button onClick={loadEventData} className="p-2 rounded-xl hover:bg-white/8 text-white/40 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
+              </div>
+              {evRegs.length === 0 ? (
+                <div className="py-8 text-center text-white/30"><ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-40" /><p className="text-sm">No registration files uploaded yet.</p></div>
+              ) : (
+                <div className="space-y-3">
+                  {evRegs.map(r => (
+                    <div key={r.id} className="bg-white/3 border border-white/10 rounded-xl overflow-hidden">
+                      <div className="flex items-start justify-between px-4 py-3 gap-3">
+                        <div className="min-w-0">
+                          <p className="text-white font-medium truncate">{r.event_name}</p>
+                          <p className="text-white/40 text-xs mt-0.5">{r.original_name} · {r.count} registration(s) · Uploaded {fmtDt(r.uploaded_at)}</p>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {r.count > 0 && (
+                            <>
+                              <button onClick={() => setEvExpanded(evExpanded === r.id ? null : r.id)}
+                                className="p-2 rounded-lg text-white/40 hover:text-secondary hover:bg-secondary/10 transition-colors" title="View details">
+                                {evExpanded === r.id ? <ChevronUp className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                              <FullscreenButton onClick={() => setEvFullId(r.id)} />
+                            </>
+                          )}
+                          <button onClick={() => downloadEventRegFile(r)} className="p-2 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors" title="Download file">
+                            <Download className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => handleEventRegDelete(r.id)} disabled={evDeleting === r.id}
+                            className="p-2 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-50" title="Delete">
+                            {evDeleting === r.id ? <span className="h-4 w-4 border-2 border-white/20 border-t-white/60 rounded-full animate-spin inline-block" /> : <Trash2 className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+                      {evExpanded === r.id && r.headers && (
+                        <div className="border-t border-white/10 overflow-x-auto max-h-80 overflow-y-auto">
+                          <EventRegTable reg={r}
+                            onDeleteRow={ri => handleEventRowDelete(r.id, ri)}
+                            deletingRow={evRowDeleting && evRowDeleting.regId === r.id ? evRowDeleting.rowIndex : null} />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {evFullId && (
+              <EventRegFullscreen
+                reg={evRegs.find(r => r.id === evFullId)}
+                onClose={() => setEvFullId(null)}
+                onDeleteRow={ri => handleEventRowDelete(evFullId, ri)}
+                deletingRow={evRowDeleting && evRowDeleting.regId === evFullId ? evRowDeleting.rowIndex : null} />
+            )}
+          </div>
+        )}
+
         {tab === "notifications" && (
           <div className="space-y-6 animate-in fade-in duration-300">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1421,7 +1724,7 @@ export function FranchiseDashboard() {
         )}
       </main>
 
-      {profileOpen && (
+      {profileOpen && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050f1d]/80 backdrop-blur-sm" onClick={() => !profileSaving && setProfileOpen(false)}>
           <div className="bg-[#0f1c2e] border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-5 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
@@ -1456,7 +1759,8 @@ export function FranchiseDashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDeleteModal target={deleteTarget} loading={deletingEnroll !== "" || deletingReportId !== null}
@@ -1464,7 +1768,7 @@ export function FranchiseDashboard() {
         onCancel={() => setDeleteTarget(null)} />
       <ConfirmDeleteModal target={videoDeleteTarget} loading={deletingVideoId !== null} onConfirm={executeDeleteVideo} onCancel={() => setVideoDeleteTarget(null)} />
       <WhatsAppModal student={waStudent} onClose={() => setWaStudent(null)} />
-      {promoteStudent && (
+      {promoteStudent && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => !promoteSaving && setPromoteStudent(null)}>
           <div className="bg-[#0f1c2e] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
@@ -1489,9 +1793,11 @@ export function FranchiseDashboard() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
+      {viewStudent && <StudentDetailModal student={viewStudent} onClose={() => setViewStudent(null)} />}
       {historyStudent && <StudentHistoryModal student={historyStudent} onClose={() => setHistoryStudent(null)}
         fetchReports={en => apiFetch(`portal_reports.php?enrollment_no=${encodeURIComponent(en)}`)} />}
     </div>

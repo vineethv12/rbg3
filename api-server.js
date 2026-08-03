@@ -1108,24 +1108,17 @@ function portalAuthOrAdmin(req, res, requiredRole) {
   return portalAuth(req, res, requiredRole);
 }
 
-// ── generateEnrollmentNo — mirrors portal_generate_enrollment_no in PHP ────────
-// Format: <CENTER_ID>-<FIRSTNAME>-<NN>  e.g. RGA-NEW-ETADA-02
-// NN is a per-center serial number (max existing numeric suffix in that center + 1).
+// ── generateEnrollmentNo — Student ID ─────────────────────────────────────────
+// Format: <FIRSTNAME>-<NN>  e.g. ETADA-01 (no center prefix; globally unique).
 function generateEnrollmentNo(students, center_id, name) {
   const first = (String(name || "").trim().split(/\s+/)[0] || "STUDENT")
     .toUpperCase().replace(/[^A-Z0-9]/g, "") || "STUDENT";
-  let max = 0;
-  for (const s of students) {
-    if ((s.center_id || "") !== center_id) continue;
-    const m = String(s.enrollment_no || "").match(/-(\d+)$/);
-    if (m) max = Math.max(max, parseInt(m[1], 10));
-  }
   const taken = new Set(students.map(s => String(s.enrollment_no || "")));
-  let n = max + 1;
-  let candidate = `${center_id}-${first}-${String(n).padStart(2, "0")}`;
+  let n = 1;
+  let candidate = `${first}-${String(n).padStart(2, "0")}`;
   while (taken.has(candidate)) {
     n++;
-    candidate = `${center_id}-${first}-${String(n).padStart(2, "0")}`;
+    candidate = `${first}-${String(n).padStart(2, "0")}`;
   }
   return candidate;
 }
@@ -1296,7 +1289,8 @@ app.get("/api/portal_students.php", (req, res) => {
     let rows = center_id ? students.filter(s => s.center_id === center_id) : students;
     rows = rows.map(s => {
       const pu = users.find(u => u.login_id === s.center_id && u.role === "franchise");
-      return { ...s, center_name: pu ? pu.name : s.center_id };
+      const su = users.find(u => u.login_id === s.enrollment_no && u.role === "student");
+      return { ...s, center_name: pu ? pu.name : s.center_id, password: su ? (su.plain_password || "") : "" };
     }).sort((a, b) => (b.created_at || "") < (a.created_at || "") ? -1 : 1);
 
     if (req.query.page !== undefined) {
@@ -1401,7 +1395,8 @@ app.post("/api/portal_students.php", uploadStudentPhoto.single("photo"), (req, r
     const stuDiff = Object.entries(STU_LABELS).filter(([k]) => String(students[idx][k] ?? "") !== String(oldStudent[k] ?? "")).map(([k, label]) => `${label}: "${oldStudent[k] ?? "—"}"→"${students[idx][k] ?? "—"}"`);
     if (photo_name) stuDiff.push("Photo: updated");
     auditLog("student_updated", center_id, claims.role, `${name} (${enrollment_no})`, stuDiff.length ? stuDiff.join(" | ") : "No changes");
-    return res.json({ success: true, student: students[idx] });
+    const su = users.find(u => u.login_id === enrollment_no && u.role === "student");
+    return res.json({ success: true, student: { ...students[idx], password: su ? (su.plain_password || "") : "" } });
   }
 
   // ── CREATE ────────────────────────────────────────────────────────────────
@@ -1430,7 +1425,7 @@ app.post("/api/portal_students.php", uploadStudentPhoto.single("photo"), (req, r
   });
   writeJson(PORTAL_USERS_FILE, users);
   auditLog("student_created", center_id, claims.role, `${name} (${enrollment_no_new})`, `Level: ${level}, Center: ${center_id}`);
-  res.json({ success: true, student: newStudent, enrollment_no: enrollment_no_new, default_password: def_pass });
+  res.json({ success: true, student: { ...newStudent, password: def_pass }, enrollment_no: enrollment_no_new, default_password: def_pass });
 });
 
 app.put("/api/portal_students.php", (req, res) => {
@@ -1489,11 +1484,13 @@ app.delete("/api/portal_students.php", (req, res) => {
 
 // ── Portal: bulk upload template (GET) + bulk create (POST) ──────────────────
 app.get("/api/portal_students_upload.php", (req, res) => {
+  const adminPw = req.headers["x-admin-password"] || "";
+  const isAdmin = adminPw && adminPw === ADMIN_PASSWORD;
   const auth = req.headers["authorization"] || "";
   const m = auth.match(/^Bearer\s+(.+)$/i);
   const claims = m ? portalTokenVerify(m[1]) : null;
-  if (!claims || claims.role !== "franchise")
-    return res.status(401).json({ error: "Unauthorized — please log in as a franchise to download the template" });
+  if (!isAdmin && (!claims || claims.role !== "franchise"))
+    return res.status(401).json({ error: "Unauthorized — please log in to download the template" });
 
   const TEMPLATE_ROWS = [
     ["Name", "Father Name", "Mother Name", "Date of Birth (DD/MM/YYYY)", "Mobile", "Gender", "Blood Group", "Address", "Level", "Email (optional)", "Anniversary (DD/MM/YYYY, optional)"],
@@ -1511,11 +1508,18 @@ app.post("/api/portal_students_upload.php", (req, res) => {
   const multerUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }).single("file");
   multerUpload(req, res, (err) => {
     if (err) return res.status(400).json({ error: err.message });
-    const claims = portalAuth(req, res, "franchise");
+    const claims = portalAuthOrAdmin(req, res, "franchise");
     if (!claims) return;
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
-    const center_id = claims.center_id;
+    let center_id = claims.center_id;
+    if (claims.role === "admin") {
+      center_id = (req.body.center_id || "").trim();
+      if (!center_id) return res.status(400).json({ error: "center_id is required" });
+      const allUsers0 = readJson(PORTAL_USERS_FILE, []);
+      if (!allUsers0.some(u => u.login_id === center_id && u.role === "franchise"))
+        return res.status(404).json({ error: "Center not found" });
+    }
     const ext = path.extname(req.file.originalname).toLowerCase();
     if (![".csv", ".txt", ".xlsx"].includes(ext))
       return res.status(400).json({ error: "Only CSV (.csv) or Excel (.xlsx) files are supported" });
@@ -1610,7 +1614,7 @@ app.post("/api/portal_students_upload.php", (req, res) => {
 
     writeJson(PORTAL_STUDENTS_FILE, students);
     writeJson(PORTAL_USERS_FILE, users);
-    auditLog("bulk_upload", center_id, "franchise", `${added.length} students added`, `Skipped: ${skipped.length}, Center: ${center_id}`);
+    auditLog("bulk_upload", center_id, claims.role, `${added.length} students added`, `Skipped: ${skipped.length}, Center: ${center_id}`);
     res.json({ success: true, added_count: added.length, skipped_count: skipped.length, added, skipped });
   });
 });
@@ -1957,7 +1961,7 @@ app.post("/api/portal_videos.php", uploadLearnVideo.single("file"), (req, res) =
   const videos = purgeExpiredVideos();
   const id = nextId(videos);
   const now = new Date();
-  const expires = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const newVideo = {
     id, center_id, title: title_raw || "Learning Video",
     filename: req.file.filename, uploaded_at: now.toISOString(),
@@ -1970,20 +1974,217 @@ app.post("/api/portal_videos.php", uploadLearnVideo.single("file"), (req, res) =
 });
 
 app.delete("/api/portal_videos.php", (req, res) => {
-  const claims = portalAuth(req, res, "franchise");
+  const claims = portalAuthOrAdmin(req, res, "franchise");
   if (!claims) return;
   const id = parseInt(req.body?.id) || 0;
   if (!id) return res.status(400).json({ error: "id is required" });
 
   const videos = purgeExpiredVideos();
-  const idx = videos.findIndex(v => v.id === id && v.center_id === claims.center_id);
+  const idx = claims.role === "admin"
+    ? videos.findIndex(v => v.id === id)
+    : videos.findIndex(v => v.id === id && v.center_id === claims.center_id);
   if (idx === -1) return res.status(404).json({ error: "Video not found" });
   const vtitle = videos[idx].title || "";
+  const vcenter = videos[idx].center_id;
   const filename = videos[idx].filename;
   videos.splice(idx, 1);
   writeJson(PORTAL_LEARN_VIDEOS_FILE, videos);
   try { fs.unlinkSync(path.join(UPLOADS_DIR, "videos", filename)); } catch { }
-  auditLog("video_deleted", claims.center_id, "franchise", `"${vtitle}" (ID: ${id})`, `Center: ${claims.center_id}`);
+  auditLog("video_deleted", claims.role === "admin" ? "admin" : claims.center_id, claims.role, `"${vtitle}" (ID: ${id})`, `Center: ${vcenter}`);
+  res.json({ success: true });
+});
+
+// ── Portal: event bulk registration (template + submissions) ─────────────────
+const PORTAL_EVENT_TEMPLATE_FILE = path.join(DATA_DIR, "portal_event_template.json");
+const PORTAL_EVENT_REGS_FILE = path.join(DATA_DIR, "portal_event_regs.json");
+// Stored OUTSIDE the public uploads dir — files are only served through
+// authenticated endpoints below, never as static assets.
+const EVENTS_UPLOAD_DIR = path.join(DATA_DIR, "event_files");
+try { fs.mkdirSync(EVENTS_UPLOAD_DIR, { recursive: true }); } catch { }
+
+const eventFileStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, EVENTS_UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    cb(null, `event_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`);
+  },
+});
+const uploadEventFile = multer({
+  storage: eventFileStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (![".xlsx", ".xls", ".csv"].includes(ext)) return cb(new Error("Only Excel (.xlsx/.xls) or CSV files are allowed"));
+    cb(null, true);
+  },
+});
+
+// Extract registration rows from a filled event sheet: find the header row
+// (contains "student name") and read data rows until an empty/total row.
+function extractEventRows(buf) {
+  let allRows;
+  try { allRows = parseXlsxBuffer(buf); } catch { return { headers: null, rows: [] }; }
+  if (!Array.isArray(allRows) || !allRows.length) return { headers: null, rows: [] };
+  const hIdx = allRows.findIndex(r => (r || []).some(c => /student\s*name/i.test(String(c || ""))));
+  if (hIdx === -1) return { headers: null, rows: [] };
+  const headers = allRows[hIdx].map(c => String(c || "").trim());
+  const nameCol = headers.findIndex(h => /student\s*name/i.test(h));
+  const rows = [];
+  for (let i = hIdx + 1; i < allRows.length; i++) {
+    const r = allRows[i] || [];
+    const name = String(r[nameCol] || "").trim();
+    if (!name) continue;
+    if (/^total/i.test(name) || /^sample\s/i.test(name)) continue;
+    rows.push(headers.map((_, ci) => String(r[ci] ?? "").trim()));
+  }
+  return { headers, rows };
+}
+
+// GET — download current template (franchise/admin); ?meta=1 → metadata JSON
+app.get("/api/portal_event_template.php", (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) return;
+  if (claims.role !== "franchise" && claims.role !== "admin")
+    return res.status(403).json({ error: "Access denied" });
+  const meta = readJson(PORTAL_EVENT_TEMPLATE_FILE, null);
+  if (req.query.meta) return res.json(meta || {});
+  if (!meta || !meta.filename) return res.status(404).json({ error: "No event template has been uploaded yet" });
+  const fp = path.join(EVENTS_UPLOAD_DIR, meta.filename);
+  if (!fs.existsSync(fp)) return res.status(404).json({ error: "Template file is missing on the server" });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="${(meta.original_name || "event_template.xlsx").replace(/"/g, "")}"`);
+  res.sendFile(fp);
+});
+
+// POST — admin uploads/replaces the event registration template
+app.post("/api/portal_event_template.php", uploadEventFile.single("file"), (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) {
+    if (req.file) try { fs.unlinkSync(req.file.path); } catch { }
+    return;
+  }
+  if (claims.role !== "admin") {
+    if (req.file) try { fs.unlinkSync(req.file.path); } catch { }
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+  const event_name = (req.body.event_name || "").trim() || "Event Registration";
+  const old = readJson(PORTAL_EVENT_TEMPLATE_FILE, null);
+  if (old && old.filename) { try { fs.unlinkSync(path.join(EVENTS_UPLOAD_DIR, old.filename)); } catch { } }
+  const meta = {
+    event_name,
+    filename: req.file.filename,
+    original_name: req.file.originalname,
+    uploaded_at: new Date().toISOString(),
+  };
+  writeJson(PORTAL_EVENT_TEMPLATE_FILE, meta);
+  auditLog("event_template_uploaded", "admin", "admin", `"${event_name}"`, `File: ${req.file.originalname}`);
+  res.json({ success: true, ...meta });
+});
+
+// GET — list submissions (franchise: own; admin: all)
+app.get("/api/portal_event_regs.php", (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) return;
+  const regs = readJson(PORTAL_EVENT_REGS_FILE, []);
+  let rows;
+  if (claims.role === "admin") rows = regs;
+  else if (claims.role === "franchise") rows = regs.filter(r => r.center_id === claims.center_id);
+  else return res.status(403).json({ error: "Access denied" });
+  res.json(rows
+    .sort((a, b) => (a.uploaded_at || "") < (b.uploaded_at || "") ? 1 : -1)
+    .map(({ filename, ...r }) => r));
+});
+
+// GET — authenticated download of a submission file (?download=<id>)
+app.get("/api/portal_event_regs_file.php", (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) return;
+  const id = parseInt(req.query.id) || 0;
+  if (!id) return res.status(400).json({ error: "id is required" });
+  const regs = readJson(PORTAL_EVENT_REGS_FILE, []);
+  const rec = claims.role === "admin"
+    ? regs.find(r => r.id === id)
+    : claims.role === "franchise"
+      ? regs.find(r => r.id === id && r.center_id === claims.center_id)
+      : null;
+  if (!rec) return res.status(404).json({ error: "Submission not found" });
+  const fp = path.join(EVENTS_UPLOAD_DIR, rec.filename);
+  if (!fs.existsSync(fp)) return res.status(404).json({ error: "File is missing on the server" });
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader("Content-Disposition", `attachment; filename="${(rec.original_name || "registrations.xlsx").replace(/"/g, "")}"`);
+  res.sendFile(fp);
+});
+
+// POST — franchise uploads a filled registration sheet
+app.post("/api/portal_event_regs.php", uploadEventFile.single("file"), (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) {
+    if (req.file) try { fs.unlinkSync(req.file.path); } catch { }
+    return;
+  }
+  if (claims.role !== "franchise") {
+    if (req.file) try { fs.unlinkSync(req.file.path); } catch { }
+    return res.status(403).json({ error: "Only franchise centers can submit registrations" });
+  }
+  if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+  let parsed = { headers: null, rows: [] };
+  const ext = path.extname(req.file.originalname).toLowerCase();
+  if (ext === ".xlsx") {
+    try { parsed = extractEventRows(fs.readFileSync(req.file.path)); } catch { }
+  }
+
+  const tmpl = readJson(PORTAL_EVENT_TEMPLATE_FILE, null);
+  const regs = readJson(PORTAL_EVENT_REGS_FILE, []);
+  const id = nextId(regs);
+  const rec = {
+    id,
+    center_id: claims.center_id,
+    event_name: (tmpl && tmpl.event_name) || "Event Registration",
+    filename: req.file.filename,
+    original_name: req.file.originalname,
+    uploaded_at: new Date().toISOString(),
+    headers: parsed.headers,
+    rows: parsed.rows,
+    count: parsed.rows.length,
+  };
+  regs.push(rec);
+  writeJson(PORTAL_EVENT_REGS_FILE, regs);
+  auditLog("event_regs_uploaded", claims.center_id, "franchise", `"${rec.event_name}" (${rec.count} row(s))`, `File: ${req.file.originalname}`);
+  res.json({ success: true, id, count: rec.count, parsed: !!parsed.headers });
+});
+
+// DELETE — franchise deletes own submission; admin deletes any.
+// Pass row_index (0-based) to delete a single registration row instead.
+app.delete("/api/portal_event_regs.php", (req, res) => {
+  const claims = portalAuthOrAdmin(req, res);
+  if (!claims) return;
+  const id = parseInt(req.body?.id) || 0;
+  if (!id) return res.status(400).json({ error: "id is required" });
+  const regs = readJson(PORTAL_EVENT_REGS_FILE, []);
+  const idx = claims.role === "admin"
+    ? regs.findIndex(r => r.id === id)
+    : claims.role === "franchise"
+      ? regs.findIndex(r => r.id === id && r.center_id === claims.center_id)
+      : -1;
+  if (idx === -1) return res.status(404).json({ error: "Submission not found" });
+  const rec = regs[idx];
+
+  if (req.body.row_index !== undefined && req.body.row_index !== null) {
+    const ri = parseInt(req.body.row_index);
+    if (!Array.isArray(rec.rows) || isNaN(ri) || ri < 0 || ri >= rec.rows.length)
+      return res.status(400).json({ error: "Invalid row_index" });
+    rec.rows.splice(ri, 1);
+    rec.count = rec.rows.length;
+    writeJson(PORTAL_EVENT_REGS_FILE, regs);
+    auditLog("event_reg_row_deleted", claims.role === "admin" ? "admin" : claims.center_id, claims.role, `"${rec.event_name}" (ID: ${id})`, `Row ${ri + 1} removed · ${rec.count} remaining`);
+    return res.json({ success: true, count: rec.count });
+  }
+  regs.splice(idx, 1);
+  writeJson(PORTAL_EVENT_REGS_FILE, regs);
+  try { fs.unlinkSync(path.join(EVENTS_UPLOAD_DIR, rec.filename)); } catch { }
+  auditLog("event_regs_deleted", claims.role === "admin" ? "admin" : claims.center_id, claims.role, `"${rec.event_name}" (ID: ${id})`, `Center: ${rec.center_id}`);
   res.json({ success: true });
 });
 
@@ -2046,6 +2247,27 @@ app.post("/api/portal_notifications.php", (req, res) => {
     if (scope === "center_students" && !target_center)
       return res.status(400).json({ error: "Select a center for this audience" });
     const notifs = readJson(PORTAL_NOTIFS_FILE, []);
+
+    // Optional: specific students within the selected center
+    const enrollNos = Array.isArray(body.target_enrollment_nos)
+      ? body.target_enrollment_nos.map(x => String(x || "").trim()).filter(Boolean)
+      : [];
+    if (scope === "center_students" && enrollNos.length > 0) {
+      const allStudents = readJson(PORTAL_STUDENTS_FILE, []);
+      const valid = new Set(allStudents.filter(s => s.center_id === target_center).map(s => s.enrollment_no));
+      const bad = enrollNos.filter(en => !valid.has(en));
+      if (bad.length) return res.status(400).json({ error: `Students not in this center: ${bad.join(", ")}` });
+      const ids = [];
+      for (const en of enrollNos) {
+        const id = nextId(notifs);
+        notifs.push({ id, scope: "student", target_center_id: target_center, target_enrollment_no: en, title, message, sender_role: "admin", sender_id: "admin", created_at: new Date().toISOString() });
+        ids.push(id);
+      }
+      writeJson(PORTAL_NOTIFS_FILE, notifs);
+      auditLog("notification_sent", "admin", "admin", title ? `"${title}"` : `"${message.slice(0, 40)}…"`, `Scope: ${enrollNos.length} student(s) → ${target_center}`);
+      return res.json({ success: true, ids, count: enrollNos.length });
+    }
+
     const id = nextId(notifs);
     notifs.push({ id, scope, target_center_id: target_center, target_enrollment_no: "", title, message, sender_role: "admin", sender_id: "admin", created_at: new Date().toISOString() });
     writeJson(PORTAL_NOTIFS_FILE, notifs);

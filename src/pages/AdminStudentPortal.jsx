@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import {
-  Users, ClipboardList, Video, Bell, Send, KeyRound, RefreshCw,
+  Users, ClipboardList, Video, Bell, Send, KeyRound, RefreshCw, Calendar,
   Search, AlertCircle, CheckCircle, ChevronLeft, Building2, Plus,
   X, Pencil, Trash2, Upload, Eye, EyeOff, Activity, UserPlus, UserMinus,
   UserCog, LogIn, Lock, FileText, Film, MessageSquare, ChevronDown,
@@ -14,6 +16,7 @@ import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx"
 import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
+import { EventRegTable, EventRegFullscreen, FullscreenButton } from "../components/portal/EventRegDetails.jsx";
 
 const API_BASE = "/api";
 const pw = () => sessionStorage.getItem("rga_admin") || "";
@@ -90,7 +93,7 @@ function StudentDetailModal({ student, onClose }) {
   if (!student) return null;
   const s = student;
   const rows = [
-    ["Enrollment No.", s.enrollment_no, true],
+    ["Student ID", s.enrollment_no, true],
     ["Registration No.", s.reg_no, true],
     ["Name", s.name],
     ["Father's Name", s.father_name],
@@ -108,7 +111,7 @@ function StudentDetailModal({ student, onClose }) {
     ["Center", s.center_name || s.center_id],
     ["Joined", fmtDt(s.join_date || s.created_at)],
   ];
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75" onClick={onClose}>
       <div className="bg-gray-900 border border-white/15 rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="sticky top-0 bg-gray-900 border-b border-white/10 px-6 py-4 flex items-center justify-between">
@@ -146,13 +149,14 @@ function StudentDetailModal({ student, onClose }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 function ResetPasswordModal({ target, value, onChange, saving, msg, onConfirm, onCancel }) {
   if (!target) return null;
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
       <div className="bg-gray-900 border border-white/15 rounded-2xl p-6 max-w-sm w-full space-y-5 shadow-2xl">
         <div className="flex items-center gap-4">
@@ -185,13 +189,14 @@ function ResetPasswordModal({ target, value, onChange, saving, msg, onConfirm, o
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 function ConfirmDeleteModal({ target, loading, onConfirm, onCancel }) {
   if (!target) return null;
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
       <div className="bg-gray-900 border border-red-500/30 rounded-2xl p-6 max-w-sm w-full space-y-5 shadow-2xl">
         <div className="flex items-center gap-4">
@@ -227,7 +232,8 @@ function ConfirmDeleteModal({ target, loading, onConfirm, onCancel }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -330,7 +336,16 @@ const BLANK_REPORT = {
 };
 
 export default function AdminStudentPortal() {
-  const [sub, setSub] = useState("overview");
+  // Sub-tab — synced to the URL so the browser back button works
+  const [searchParams, setSearchParams] = useSearchParams();
+  const VALID_SUBS = ["overview", "centers", "students", "reports", "videos", "events", "notifications", "audit"];
+  const rawSub = searchParams.get("ptab");
+  const sub = VALID_SUBS.includes(rawSub) ? rawSub : "overview";
+  const setSub = (val) => setSearchParams(prev => {
+    const p = new URLSearchParams(prev);
+    p.set("ptab", val);
+    return p;
+  });
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewErr, setOverviewErr] = useState("");
@@ -377,6 +392,11 @@ export default function AdminStudentPortal() {
   const [search, setSearch] = useState("");
   const [centerFilter, setCenterFilter] = useState("");
   const [showStudentForm, setShowStudentForm] = useState(false);
+  const [bulkFile, setBulkFile] = useState(null);
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState({ type: "", text: "" });
+  const [bulkResult, setBulkResult] = useState(null);
+  const bulkFileRef = useRef(null);
   const [studentForm, setStudentForm] = useState({ ...BLANK_STUDENT, center_id: "" });
   const [editEnroll, setEditEnroll] = useState("");
   const [studentSaving, setStudentSaving] = useState(false);
@@ -427,7 +447,7 @@ export default function AdminStudentPortal() {
       type: "student",
       title: "Delete Student",
       subtitle: "Permanently remove this student and all their data.",
-      rows: [["Name", name], ["Enrollment No", enrollment_no], ["Center", center_id || "—"]],
+      rows: [["Name", name], ["Student ID", enrollment_no], ["Center", center_id || "—"]],
       enrollment_no,
     });
   }
@@ -448,6 +468,32 @@ export default function AdminStudentPortal() {
         setDeleteTarget(null);
       } catch (err) { setReportMsg({ type: "error", text: "Delete failed: " + err.message }); setDeleteTarget(null); }
       finally { setDeletingReportId(null); }
+      return;
+    }
+    if (deleteTarget.type === "video") {
+      const { video_id } = deleteTarget;
+      try {
+        await adminFetch("portal_videos.php", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: video_id }),
+        });
+        setVideos(prev => prev.filter(v => v.id !== video_id));
+        setDeleteTarget(null);
+      } catch (err) { setVidMsg({ type: "error", text: "Delete failed: " + err.message }); setDeleteTarget(null); }
+      return;
+    }
+    if (deleteTarget.type === "eventreg") {
+      const { reg_id } = deleteTarget;
+      try {
+        await adminFetch("portal_event_regs.php", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: reg_id }),
+        });
+        setEvRegs(prev => prev.filter(r => r.id !== reg_id));
+        setDeleteTarget(null);
+      } catch (err) { setEvMsg({ type: "error", text: "Delete failed: " + err.message }); setDeleteTarget(null); }
       return;
     }
     if (deleteTarget.type === "student") {
@@ -507,12 +553,27 @@ export default function AdminStudentPortal() {
   const [vidFile, setVidFile] = useState(null);
   const [vidStudents, setVidStudents] = useState([]);
   const [vidSaving, setVidSaving] = useState(false);
+  const [vidProgress, setVidProgress] = useState(0);
+
+  // Event bulk registration
+  const [evTmpl, setEvTmpl] = useState(null);
+  const [evRegs, setEvRegs] = useState([]);
+  const [evName, setEvName] = useState("");
+  const [evFile, setEvFile] = useState(null);
+  const evFileRef = useRef(null);
+  const [evSaving, setEvSaving] = useState(false);
+  const [evMsg, setEvMsg] = useState({ type: "", text: "" });
+  const [evExpanded, setEvExpanded] = useState(null);
+  const [evCenterFilter, setEvCenterFilter] = useState("");
+  const [evFullId, setEvFullId] = useState(null);
+  const [evRowDeleting, setEvRowDeleting] = useState(null); // { regId, rowIndex }
   const [vidMsg, setVidMsg] = useState({ type: "", text: "" });
   const vidFileRef = useRef();
 
   // ── Notifications ──────────────────────────────────────────────────────────
   const [scope, setScope] = useState("all_centers");
   const [targetCenter, setTargetCenter] = useState("");
+  const [nStudentsSel, setNStudentsSel] = useState([]); // empty = all students of the center
   const [nTitle, setNTitle] = useState("");
   const [nMsg, setNMsg] = useState("");
   const [sending, setSending] = useState(false);
@@ -526,7 +587,8 @@ export default function AdminStudentPortal() {
     if (sub === "students") loadStudents(centerFilter);
     if (sub === "reports") { loadAllReports(); }
     if (sub === "videos") loadVideos();
-    if (sub === "notifications") loadHistory();
+    if (sub === "events") loadEventData();
+    if (sub === "notifications") { loadHistory(); if (students.length === 0) loadStudents(""); }
   }, [sub]);
 
   async function loadOverview() {
@@ -566,7 +628,7 @@ export default function AdminStudentPortal() {
       const rows = await adminFetch(`portal_admin_students.php${qs}`);
       downloadCsv(
         `students_${new Date().toISOString().slice(0, 10)}.csv`,
-        ["Enrollment No", "Name", "Center ID", "Center Name", "Level", "Status", "Father Name", "Mother Name", "Mobile", "Email", "DOB", "Gender", "Blood Group", "Address", "Joined"],
+        ["Student ID", "Name", "Center ID", "Center Name", "Level", "Status", "Father Name", "Mother Name", "Mobile", "Email", "DOB", "Gender", "Blood Group", "Address", "Joined"],
         (Array.isArray(rows) ? rows : []).map(s => [
           s.enrollment_no, s.name, s.center_id, s.center_name || "", s.level || "", s.status || "active",
           s.father_name || "", s.mother_contact || "", s.mobile || "", s.email || "", s.dob || "",
@@ -584,7 +646,7 @@ export default function AdminStudentPortal() {
       const rows = await adminFetch(`portal_admin_students.php?type=reports${qs}`);
       downloadCsv(
         `reports_${new Date().toISOString().slice(0, 10)}.csv`,
-        ["Date", "Enrollment No", "Student", "Center", "Attendance", "Direct View", "Indirect View", "Hand Writing", "CW Book A", "CW Book B", "HW Book A", "HW Book B", "Page Type", "Activity"],
+        ["Date", "Student ID", "Student", "Center", "Attendance", "Direct View", "Indirect View", "Hand Writing", "CW Book A", "CW Book B", "HW Book A", "HW Book B", "Page Type", "Activity"],
         (Array.isArray(rows) ? rows : []).map(r => [
           r.report_date, r.enrollment_no, r.student_name || "", r.center_id, r.attendance,
           r.sw_direct_view ?? 0, r.sw_indirect_view ?? 0, (r.sw_hand_writing ?? r.sw_right_hand_writing) ?? 0,
@@ -776,6 +838,39 @@ export default function AdminStudentPortal() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  async function handleBulkUpload() {
+    if (!studentForm.center_id) { setBulkMsg({ type: "error", text: "Select a center first." }); return; }
+    if (!bulkFile) { setBulkMsg({ type: "error", text: "Please select a file." }); return; }
+    setBulkUploading(true); setBulkMsg({ type: "", text: "" }); setBulkResult(null);
+    const fd = new FormData();
+    fd.append("file", bulkFile);
+    fd.append("center_id", studentForm.center_id);
+    try {
+      const data = await adminFetch("portal_students_upload.php", { method: "POST", body: fd });
+      setBulkResult(data);
+      setBulkMsg({ type: "success", text: `Done — ${data.added_count} added, ${data.skipped_count} skipped.` });
+      setBulkFile(null);
+      if (bulkFileRef.current) bulkFileRef.current.value = "";
+      await loadStudents(centerFilter);
+    } catch (err) { setBulkMsg({ type: "error", text: err.message }); }
+    finally { setBulkUploading(false); }
+  }
+
+  async function downloadBulkTemplate() {
+    try {
+      const res = await fetch(`${API_BASE}/portal_students_upload.php`, { headers: { "X-Admin-Password": pw() } });
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "student_upload_template.xlsx";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setBulkMsg({ type: "error", text: "Template download failed: " + err.message });
+    }
+  }
+
   async function handleStudentSubmit(e) {
     e.preventDefault();
     setStudentMsg({ type: "", text: "" });
@@ -808,7 +903,7 @@ export default function AdminStudentPortal() {
       } else {
         setStudents(prev => [data.student, ...prev]);
         setStudTotal(t => t + 1);
-        setStudentMsg({ type: "success", text: `Added! Enrollment: ${data.enrollment_no} — Default password: ${data.default_password}` });
+        setStudentMsg({ type: "success", text: `Added! Student ID: ${data.enrollment_no} — Default password: ${data.default_password}` });
       }
       setStudentForm({ ...BLANK_STUDENT, center_id: studentForm.center_id });
       setEditEnroll("");
@@ -913,19 +1008,94 @@ export default function AdminStudentPortal() {
       fd.append("title", vidTitle);
       fd.append("center_id", vidCenterSel);
       fd.append("students", JSON.stringify(vidStudents));
-      const res = await fetch(`${API_BASE}/portal_videos.php`, {
-        method: "POST",
-        headers: { "X-Admin-Password": pw() },
-        body: fd,
+      setVidProgress(0);
+      const data = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${API_BASE}/portal_videos.php`);
+        xhr.setRequestHeader("X-Admin-Password", pw());
+        xhr.upload.onprogress = ev => { if (ev.lengthComputable) setVidProgress(Math.round((ev.loaded / ev.total) * 100)); };
+        xhr.onload = () => {
+          try {
+            const d = JSON.parse(xhr.responseText);
+            if (xhr.status >= 200 && xhr.status < 300 && !d.error) resolve(d);
+            else reject(new Error(d.error || `Server error ${xhr.status}`));
+          } catch { reject(new Error("Invalid server response")); }
+        };
+        xhr.onerror = () => reject(new Error("Upload failed — check your connection."));
+        xhr.send(fd);
       });
-      const data = await res.json();
       if (data.error) throw new Error(data.error);
-      setVidMsg({ type: "success", text: "Video uploaded." });
+      setVidMsg({ type: "success", text: "Video uploaded — it stays available for 7 days, then auto-deletes." });
       setVidTitle(""); setVidFile(null); setVidStudents([]);
       if (vidFileRef.current) vidFileRef.current.value = "";
       loadVideos();
     } catch (err) { setVidMsg({ type: "error", text: err.message }); }
-    finally { setVidSaving(false); }
+    finally { setVidSaving(false); setVidProgress(0); }
+  }
+
+  // ── Event bulk registration ─────────────────────────────────────────────────
+  async function loadEventData() {
+    try {
+      const [t, r] = await Promise.all([
+        adminFetch("portal_event_template.php?meta=1"),
+        adminFetch("portal_event_regs.php"),
+      ]);
+      setEvTmpl(t && t.filename ? t : null);
+      setEvRegs(Array.isArray(r) ? r : []);
+    } catch (_) { }
+  }
+  // Download template (no arg) or a submission file (pass the reg record)
+  async function downloadEventFile(r) {
+    try {
+      const url = r && r.id
+        ? `${API_BASE}/portal_event_regs_file.php?id=${r.id}`
+        : `${API_BASE}/portal_event_template.php`;
+      const res = await fetch(url, { headers: { "X-Admin-Password": pw() } });
+      if (!res.ok) {
+        let msg = "Download failed";
+        try { msg = (await res.json()).error || msg; } catch { }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = (r && r.original_name) || (evTmpl && evTmpl.original_name) || "event_file.xlsx";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(objUrl);
+    } catch (err) { setEvMsg({ type: "error", text: err.message }); }
+  }
+  async function handleEventRowDelete(regId, rowIndex) {
+    if (!window.confirm("Delete this registration entry?")) return;
+    setEvRowDeleting({ regId, rowIndex });
+    try {
+      await adminFetch("portal_event_regs.php", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: regId, row_index: rowIndex }),
+      });
+      setEvRegs(prev => prev.map(r => r.id === regId
+        ? { ...r, rows: r.rows.filter((_, i) => i !== rowIndex), count: r.count - 1 }
+        : r));
+    } catch (err) { setEvMsg({ type: "error", text: "Delete failed: " + err.message }); }
+    finally { setEvRowDeleting(null); }
+  }
+  async function handleEventTemplateUpload(e) {
+    e.preventDefault();
+    setEvMsg({ type: "", text: "" });
+    if (!evFile) { setEvMsg({ type: "error", text: "Choose the template Excel file." }); return; }
+    setEvSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", evFile);
+      fd.append("event_name", evName);
+      await adminFetch("portal_event_template.php", { method: "POST", body: fd });
+      setEvMsg({ type: "success", text: "Template published — franchises can now download it from their portal." });
+      setEvName(""); setEvFile(null);
+      if (evFileRef.current) evFileRef.current.value = "";
+      loadEventData();
+    } catch (err) { setEvMsg({ type: "error", text: err.message }); }
+    finally { setEvSaving(false); }
   }
 
   // ── Notifications ────────────────────────────────────────────────────────────
@@ -939,10 +1109,13 @@ export default function AdminStudentPortal() {
       await adminFetch("portal_notifications.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scope, target_center_id: targetCenter, title: nTitle, message: nMsg }),
+        body: JSON.stringify({
+          scope, target_center_id: targetCenter, title: nTitle, message: nMsg,
+          ...(scope === "center_students" && nStudentsSel.length > 0 ? { target_enrollment_nos: nStudentsSel } : {}),
+        }),
       });
       setNResult({ type: "success", text: "Notification sent." });
-      setNTitle(""); setNMsg(""); setTargetCenter("");
+      setNTitle(""); setNMsg(""); setTargetCenter(""); setNStudentsSel([]);
       loadHistory();
     } catch (err) { setNResult({ type: "error", text: err.message }); }
     finally { setSending(false); }
@@ -961,6 +1134,7 @@ export default function AdminStudentPortal() {
     { key: "students",      icon: Users,         label: "Students" },
     { key: "reports",       icon: ClipboardList, label: "Reports" },
     { key: "videos",        icon: Video,         label: "Videos" },
+    { key: "events",        icon: Calendar,      label: "Events" },
     { key: "notifications", icon: Bell,          label: "Notifications" },
     { key: "audit",         icon: Activity,      label: "Audit Log" },
   ];
@@ -1324,7 +1498,7 @@ export default function AdminStudentPortal() {
               <select value={centerFilter} onChange={e => { setCenterFilter(e.target.value); loadStudents(e.target.value, 1, false); }}
                 className="bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-secondary/50">
                 <option value="" className="bg-gray-900">All centers</option>
-                {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
               </select>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -1348,11 +1522,51 @@ export default function AdminStudentPortal() {
           {showStudentForm && (
             <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
               <h3 className="text-white font-bold">{editEnroll ? `Edit — ${editEnroll}` : "New Student"}</h3>
-              <form onSubmit={handleStudentSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {!editEnroll && (
+                <div className="p-5 bg-black/20 border border-white/10 rounded-xl space-y-4">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2"><Upload className="h-4 w-4 text-secondary" /> Bulk Upload via Excel</h4>
+                  <Field label="Center" required>
+                    <select value={studentForm.center_id} onChange={e => setStudentForm(p => ({ ...p, center_id: e.target.value }))} className={selectCls}>
+                      <option value="" className="bg-gray-900">Select center…</option>
+                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
+                    </select>
+                  </Field>
+                  <div className="flex flex-wrap gap-4 items-center">
+                    <input type="file" ref={bulkFileRef} accept=".xlsx,.xls,.csv" onChange={e => setBulkFile(e.target.files[0])}
+                      className="text-sm text-white/60 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20 transition-all cursor-pointer" />
+                    <button type="button" onClick={handleBulkUpload} disabled={bulkUploading}
+                      className="px-5 py-2 bg-secondary text-primary font-bold rounded-lg hover:bg-secondary/90 transition-all disabled:opacity-60 text-sm flex items-center gap-2">
+                      {bulkUploading ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {bulkUploading ? "Uploading…" : "Upload"}
+                    </button>
+                    <button type="button" onClick={downloadBulkTemplate}
+                      className="px-5 py-2 bg-white/5 border border-white/15 text-white/70 hover:text-white rounded-lg text-sm font-semibold hover:border-white/30 transition-all flex items-center gap-2">
+                      <Download className="h-4 w-4" /> Download Template
+                    </button>
+                  </div>
+                  <Alert type={bulkMsg.type} msg={bulkMsg.text} />
+                  {bulkResult && (
+                    <div className="space-y-2 text-sm">
+                      {bulkResult.added?.length > 0 && (
+                        <div className="text-emerald-300/90">
+                          {bulkResult.added.map(a => <p key={a.row}>Row {a.row}: {a.name} → <span className="font-mono">{a.enrollment_no}</span> (password: <span className="font-mono">{a.default_password}</span>)</p>)}
+                        </div>
+                      )}
+                      {bulkResult.skipped?.length > 0 && (
+                        <div className="text-amber-300/90">
+                          {bulkResult.skipped.map(s => <p key={s.row}>Row {s.row}: {s.name} — {s.reason}</p>)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-white/30 text-xs">Columns: Name, Father Name, Mother Name, Date of Birth (DD/MM/YYYY), Mobile, Gender, Blood Group, Address, Level, Email (optional), Anniversary (optional). Default password is the student's DOB as DDMMYYYY.</p>
+                </div>
+              )}
+              <form onSubmit={handleStudentSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4" autoComplete="off">
                 <Field label="Center" required>
                   <select value={studentForm.center_id} onChange={e => setStudentForm(p => ({ ...p, center_id: e.target.value }))} className={selectCls}>
                     <option value="" className="bg-gray-900">Select center…</option>
-                    {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                    {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
                   </select>
                 </Field>
                 {[
@@ -1444,7 +1658,7 @@ export default function AdminStudentPortal() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead><tr className="border-b border-white/8 text-white/40 text-xs uppercase tracking-wide">
-                      <th className="text-left px-5 py-3 font-medium">Enrollment</th>
+                      <th className="text-left px-5 py-3 font-medium">Student ID</th>
                       <th className="text-left px-4 py-3 font-medium">Name</th>
                       <th className="text-left px-4 py-3 font-medium">Password</th>
                       <th className="text-left px-4 py-3 font-medium hidden md:table-cell">Center</th>
@@ -1456,7 +1670,18 @@ export default function AdminStudentPortal() {
                       {filteredStudents.map(s => (
                         <tr key={s.enrollment_no} className="hover:bg-white/3 transition-colors">
                           <td className="px-5 py-3 font-mono text-secondary text-xs">{s.enrollment_no}</td>
-                          <td className="px-4 py-3 text-white font-medium">{s.name}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              {s.photo ? (
+                                <img src={`/uploads/students/${s.photo}`} alt={s.name} className="h-9 w-9 rounded-full object-cover border border-white/10 flex-shrink-0" />
+                              ) : (
+                                <div className="h-9 w-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white/40 font-bold flex-shrink-0">
+                                  {(s.name || "?").charAt(0)}
+                                </div>
+                              )}
+                              <span className="text-white font-medium">{s.name}</span>
+                            </div>
+                          </td>
                           <td className="px-4 py-3"><PwCell value={s.password} onSet={() => resetPassword(s.enrollment_no, s.name)} /></td>
                           <td className="px-4 py-3 text-white/50 hidden md:table-cell">{s.center_name || s.center_id}</td>
                           <td className="px-4 py-3 text-white/70">{s.level}</td>
@@ -1513,7 +1738,7 @@ export default function AdminStudentPortal() {
       {/* ── REPORTS ── */}
       {sub === "reports" && (
         <div className="space-y-6">
-          {viewedReport && (
+          {viewedReport && createPortal(
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
               <div className="bg-gray-900 border border-white/15 rounded-2xl p-6 max-w-lg w-full space-y-3 max-h-[90vh] overflow-y-auto">
                 <div className="flex items-start justify-between">
@@ -1543,7 +1768,8 @@ export default function AdminStudentPortal() {
                   {viewedReport.updated_at && <div><span className="text-white/40 text-xs">Updated</span><p className="text-white/60 text-xs">{fmtDt(viewedReport.updated_at)}</p></div>}
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           )}
 
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-5">
@@ -1564,7 +1790,7 @@ export default function AdminStudentPortal() {
                   <Field label="Center" required>
                     <select value={rptCenterSel} onChange={e => { setRptCenterSel(e.target.value); setRptSelectedStudents([]); setReport(p => ({ ...p, enrollment_no: "" })); }} className={selectCls}>
                       <option value="" className="bg-gray-900">Select center…</option>
-                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
                     </select>
                   </Field>
                 </div>
@@ -1804,7 +2030,7 @@ export default function AdminStudentPortal() {
                 <Field label="Center" required>
                   <select value={vidCenterSel} onChange={e => { setVidCenterSel(e.target.value); setVidStudents([]); }} className={selectCls}>
                     <option value="" className="bg-gray-900">Select center…</option>
-                    {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                    {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
                   </select>
                 </Field>
                 <Field label="Title">
@@ -1830,6 +2056,17 @@ export default function AdminStudentPortal() {
                 </Field>
               )}
               <Alert type={vidMsg.type} msg={vidMsg.text} />
+              {vidSaving && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-white/50">
+                    <span>{vidProgress < 100 ? "Uploading video…" : "Processing…"}</span>
+                    <span className="font-mono">{vidProgress}%</span>
+                  </div>
+                  <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                    <div className="h-full bg-secondary rounded-full transition-all duration-300" style={{ width: `${vidProgress}%` }} />
+                  </div>
+                </div>
+              )}
               <button type="submit" disabled={vidSaving}
                 className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
                 {vidSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <Upload className="h-4 w-4" />}
@@ -1857,12 +2094,144 @@ export default function AdminStudentPortal() {
                         · Expires {fmtDt(v.expires_at)}
                       </p>
                     </div>
-                    <a href={v.url} target="_blank" rel="noreferrer" className="text-secondary text-sm hover:underline flex-shrink-0 ml-3">View</a>
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                      <a href={v.url} target="_blank" rel="noreferrer" className="text-secondary text-sm hover:underline">View</a>
+                      <button onClick={() => setDeleteTarget({
+                          type: "video", video_id: v.id, title: "Delete Video",
+                          subtitle: "Are you sure you want to permanently remove this video?",
+                          rows: [["Title", v.title], ["Center", v.center_id], ["Students", String(v.students_count)]],
+                        })}
+                        className="p-2 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Delete video">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── EVENTS ── */}
+      {sub === "events" && (
+        <div className="space-y-6">
+          {/* Template upload */}
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
+            <h2 className="text-white font-bold text-lg mb-1 flex items-center gap-2"><Calendar className="h-5 w-5 text-secondary" /> Event Registration Template</h2>
+            <p className="text-white/40 text-sm mb-4">Upload the registration Excel template. Franchises will download this file, fill it, and upload it back from their portal.</p>
+            <form onSubmit={handleEventTemplateUpload} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Event Name" required>
+                  <input value={evName} onChange={e => setEvName(e.target.value)} placeholder="e.g. NLC 2026 — National Level Competition" className={inputCls} required />
+                </Field>
+                <Field label="Template File (XLSX)" required>
+                  <label className="flex items-center gap-2 bg-white/5 border border-white/15 rounded-xl px-3 py-2.5 text-sm cursor-pointer hover:border-secondary/50 transition-colors">
+                    <FileText className="h-4 w-4 text-white/40 flex-shrink-0" />
+                    <span className="truncate text-white/70">{evFile ? evFile.name : "Choose template (.xlsx / .xls / .csv)"}</span>
+                    <input ref={evFileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={e => setEvFile(e.target.files[0])} />
+                  </label>
+                </Field>
+              </div>
+              <Alert type={evMsg.type} msg={evMsg.text} />
+              <button type="submit" disabled={evSaving}
+                className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
+                {evSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <Upload className="h-4 w-4" />}
+                {evSaving ? "Publishing…" : (evTmpl ? "Replace Template" : "Publish Template")}
+              </button>
+            </form>
+            {evTmpl && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-white/3 border border-white/10 rounded-xl px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-white font-medium truncate">{evTmpl.event_name}</p>
+                  <p className="text-white/40 text-xs mt-0.5">Current template: {evTmpl.original_name} · Updated {fmtDt(evTmpl.uploaded_at)}</p>
+                </div>
+                <button onClick={downloadEventFile}
+                  className="flex items-center gap-1.5 text-secondary text-sm font-semibold hover:underline flex-shrink-0">
+                  <Download className="h-4 w-4" /> Download
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Franchise submissions */}
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-white font-bold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-secondary" /> Franchise Submissions</h3>
+              <div className="flex items-center gap-2">
+                <select value={evCenterFilter} onChange={e => setEvCenterFilter(e.target.value)} className={selectCls + " !w-auto"}>
+                  <option value="" className="bg-gray-900">All centers</option>
+                  {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
+                </select>
+                <button onClick={loadEventData} className="p-2 rounded-xl hover:bg-white/8 text-white/40 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
+              </div>
+            </div>
+            {(() => {
+              const shown = evCenterFilter ? evRegs.filter(r => r.center_id === evCenterFilter) : evRegs;
+              const totalRegs = shown.reduce((a, r) => a + (r.count || 0), 0);
+              if (shown.length === 0) return (
+                <div className="py-8 text-center text-white/30"><ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-40" /><p className="text-sm">No submissions yet.</p></div>
+              );
+              return (
+                <>
+                  <p className="text-white/40 text-xs">{shown.length} file(s) · {totalRegs} registration(s) total</p>
+                  <div className="space-y-3">
+                    {shown.map(r => (
+                      <div key={r.id} className="bg-white/3 border border-white/10 rounded-xl overflow-hidden">
+                        <div className="flex items-start justify-between px-4 py-3 gap-3">
+                          <div className="min-w-0">
+                            <p className="text-white font-medium truncate">{r.event_name} <span className="text-secondary font-mono text-xs ml-1">{r.center_id}</span></p>
+                            <p className="text-white/40 text-xs mt-0.5">{r.original_name} · {r.count} registration(s) · Uploaded {fmtDt(r.uploaded_at)}</p>
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            {r.count > 0 && (
+                              <>
+                                <button onClick={() => setEvExpanded(evExpanded === r.id ? null : r.id)}
+                                  className="p-2 rounded-lg text-white/40 hover:text-secondary hover:bg-secondary/10 transition-colors" title="View details">
+                                  {evExpanded === r.id ? <ChevronUp className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                </button>
+                                <FullscreenButton onClick={() => setEvFullId(r.id)} />
+                              </>
+                            )}
+                            <button onClick={() => downloadEventFile(r)} className="p-2 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors" title="Download file">
+                              <Download className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => setDeleteTarget({
+                                type: "eventreg", reg_id: r.id, title: "Delete Submission",
+                                subtitle: "Permanently remove this uploaded registration file?",
+                                rows: [["Event", r.event_name], ["Center", r.center_id], ["Registrations", String(r.count)]],
+                              })}
+                              className="p-2 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Delete">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                        {evExpanded === r.id && r.headers && (
+                          <div className="border-t border-white/10 overflow-x-auto max-h-80 overflow-y-auto">
+                            <EventRegTable reg={r}
+                              onDeleteRow={ri => handleEventRowDelete(r.id, ri)}
+                              deletingRow={evRowDeleting && evRowDeleting.regId === r.id ? evRowDeleting.rowIndex : null} />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          {evFullId && (() => {
+            const reg = evRegs.find(r => r.id === evFullId);
+            return (
+              <EventRegFullscreen
+                reg={reg}
+                subtitle={reg ? `Center: ${reg.center_id}` : ""}
+                onClose={() => setEvFullId(null)}
+                onDeleteRow={ri => handleEventRowDelete(evFullId, ri)}
+                deletingRow={evRowDeleting && evRowDeleting.regId === evFullId ? evRowDeleting.rowIndex : null} />
+            );
+          })()}
         </div>
       )}
 
@@ -1882,13 +2251,45 @@ export default function AdminStudentPortal() {
                 </Field>
                 {scope === "center_students" && (
                   <Field label="Center">
-                    <select value={targetCenter} onChange={e => setTargetCenter(e.target.value)} className={selectCls}>
+                    <select value={targetCenter} onChange={e => { setTargetCenter(e.target.value); setNStudentsSel([]); }} className={selectCls}>
                       <option value="" className="bg-gray-900">Select center…</option>
-                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.name} ({c.login_id})</option>)}
+                      {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
                     </select>
                   </Field>
                 )}
               </div>
+              {scope === "center_students" && targetCenter && (() => {
+                const ctrStudents = students.filter(s => s.center_id === targetCenter);
+                if (ctrStudents.length === 0) return <p className="text-white/30 text-sm">No students in this center.</p>;
+                const allSelected = nStudentsSel.length === 0;
+                return (
+                  <div className="bg-black/20 border border-white/10 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-white/60 text-[11px] font-bold uppercase tracking-wider">Recipients</p>
+                      <button type="button" onClick={() => setNStudentsSel([])}
+                        className={`text-xs font-semibold ${allSelected ? "text-secondary" : "text-white/40 hover:text-white"}`}>
+                        All students ({ctrStudents.length})
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                      {ctrStudents.map(s => {
+                        const checked = nStudentsSel.includes(s.enrollment_no);
+                        return (
+                          <label key={s.enrollment_no} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors text-sm ${checked ? "border-secondary/50 bg-secondary/10 text-white" : "border-white/10 bg-white/5 text-white/70 hover:border-white/25"}`}>
+                            <input type="checkbox" checked={checked} className="accent-[#22d3ee] h-3.5 w-3.5"
+                              onChange={() => setNStudentsSel(prev => checked ? prev.filter(en => en !== s.enrollment_no) : [...prev, s.enrollment_no])} />
+                            <span className="truncate">{s.name}</span>
+                            <span className="ml-auto font-mono text-[10px] text-white/35">{s.enrollment_no}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="text-white/30 text-xs">
+                      {allSelected ? "Sending to all students of this center. Tick students to send only to specific ones." : `Sending to ${nStudentsSel.length} selected student(s).`}
+                    </p>
+                  </div>
+                );
+              })()}
               <Field label="Title (optional)">
                 <input value={nTitle} onChange={e => setNTitle(e.target.value)} placeholder="Title" className={inputCls} />
               </Field>
@@ -2053,7 +2454,7 @@ export default function AdminStudentPortal() {
 
       <StudentDetailModal student={viewStudent} onClose={() => setViewStudent(null)} />
 
-      {promoteStudent && (
+      {promoteStudent && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => !promoteSaving && setPromoteStudent(null)}>
           <div className="bg-gray-900 border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
@@ -2078,7 +2479,8 @@ export default function AdminStudentPortal() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {historyStudent && <StudentHistoryModal student={historyStudent} onClose={() => setHistoryStudent(null)}

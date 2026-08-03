@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, AlertCircle, FileText, Activity, ChevronDown } from "lucide-react";
 import SwProgressChart from "../shared/SwProgressChart.jsx";
 
@@ -52,7 +53,7 @@ export function StudentHistoryModal({ student, onClose, fetchReports }) {
   const pct = filtered.length ? Math.round((present / filtered.length) * 100) : 0;
   const latest = filtered.find(r => r.attendance === "present");
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" />
       <div onClick={e => e.stopPropagation()}
@@ -210,6 +211,7 @@ export function StudentHistoryModal({ student, onClose, fetchReports }) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
