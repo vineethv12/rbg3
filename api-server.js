@@ -805,15 +805,16 @@ function portalSlug(s) {
   return first.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-// Unique center login id <FIRSTWORD>, numeric suffix on collision.
+// Unique center login id <FIRSTWORD>; on collision append -01, -02, …
 function generateCenterId(users, name) {
   const base = portalSlug(name) || "CENTER";
-  let candidate = base;
+  if (!users.find(u => u.login_id === base)) return base;
   let i = 1;
-  while (users.find(u => u.login_id === candidate)) {
+  let candidate;
+  do {
+    candidate = `${base}-${String(i).padStart(2, "0")}`;
     i++;
-    candidate = `${base}${i}`;
-  }
+  } while (users.find(u => u.login_id === candidate));
   return candidate;
 }
 
@@ -823,7 +824,7 @@ app.get("/api/portal_admin.php", (req, res) => {
   res.json(
     users
       .filter(u => !u.role || u.role === "franchise")
-      .map(u => ({ login_id: u.login_id, name: u.name, email: u.email || "", photo: u.photo || "", created_at: u.created_at, password: u.plain_password || "" }))
+      .map(u => ({ login_id: u.login_id, name: u.name, email: u.email || "", whatsapp: u.whatsapp || "", photo: u.photo || "", created_at: u.created_at, password: u.plain_password || "" }))
   );
 });
 
@@ -831,7 +832,7 @@ app.post("/api/portal_admin.php", (req, res, next) => {
   if (!checkAdmin(req, res)) return;
   next();
 }, centerPhotoUpload, async (req, res) => {
-  const { name, password, email } = req.body || {};
+  const { name, password, email, whatsapp } = req.body || {};
   if (!name || !password) {
     if (req.file) { try { fs.unlinkSync(req.file.path); } catch { } }
     return res.status(400).json({ error: "name and password are required" });
@@ -839,7 +840,7 @@ app.post("/api/portal_admin.php", (req, res, next) => {
   const photo = req.file ? `/uploads/centers/${await optimizeUploadedImage(req.file)}` : "";
   const users = readJson(PORTAL_USERS_FILE, []);
   const center_id = generateCenterId(users.filter(u => !u.role || u.role === "franchise"), name);
-  users.push({ login_id: center_id, name, email: email || "", photo, password_hash: hashPw(password), plain_password: password, role: "franchise", center_id, created_at: new Date().toISOString() });
+  users.push({ login_id: center_id, name, email: email || "", whatsapp: whatsapp || "", photo, password_hash: hashPw(password), plain_password: password, role: "franchise", center_id, created_at: new Date().toISOString() });
   writeJson(PORTAL_USERS_FILE, users);
   auditLog("center_created", "admin", "admin", `${name} (${center_id})`, `Email: ${email || "—"}`);
   res.json({ success: true, login_id: center_id, center_id });
@@ -860,6 +861,22 @@ app.put("/api/portal_admin.php", (req, res) => {
   users[idx].plain_password = password;
   writeJson(PORTAL_USERS_FILE, users);
   auditLog("center_pw_reset", "admin", "admin", `${cname} (${login_id})`, "Password reset by admin");
+  res.json({ success: true });
+});
+
+// ── Admin: update center details (name / email / whatsapp) ────────────────────
+app.patch("/api/portal_admin.php", (req, res) => {
+  if (!checkAdmin(req, res)) return;
+  const { login_id, name, email, whatsapp } = req.body || {};
+  if (!login_id) return res.status(400).json({ error: "login_id is required" });
+  const users = readJson(PORTAL_USERS_FILE, []);
+  const idx = users.findIndex(u => u.login_id === login_id && u.role === "franchise");
+  if (idx === -1) return res.status(404).json({ error: "Franchise not found" });
+  if (name !== undefined) users[idx].name = String(name).trim();
+  if (email !== undefined) users[idx].email = String(email).trim();
+  if (whatsapp !== undefined) users[idx].whatsapp = String(whatsapp).trim();
+  writeJson(PORTAL_USERS_FILE, users);
+  auditLog("center_updated", "admin", "admin", `${users[idx].name} (${login_id})`, "Details updated by admin");
   res.json({ success: true });
 });
 
@@ -1294,7 +1311,15 @@ app.get("/api/portal_students.php", (req, res) => {
     return res.json(rows);
   }
 
-  res.json(students.filter(s => s.center_id === claims.center_id).sort((a, b) => (b.created_at || "") < (a.created_at || "") ? -1 : 1));
+  const allUsers = readJson(PORTAL_USERS_FILE, []);
+  const franchiseRows = students
+    .filter(s => s.center_id === claims.center_id)
+    .map(s => {
+      const su = allUsers.find(u => u.login_id === s.enrollment_no && u.role === "student");
+      return { ...s, password: su ? (su.plain_password || "") : "" };
+    })
+    .sort((a, b) => (b.created_at || "") < (a.created_at || "") ? -1 : 1);
+  res.json(franchiseRows);
 });
 
 app.post("/api/portal_students.php", uploadStudentPhoto.single("photo"), (req, res) => {

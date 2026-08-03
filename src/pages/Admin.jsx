@@ -1064,12 +1064,6 @@ export function Admin() {
     if (!evtForm.title.trim()) {
       setEvtMsg({ type: "error", text: "Title is required." }); return;
     }
-    if (!evtForm.subtitle.trim()) {
-      setEvtMsg({ type: "error", text: "Subtitle is required." }); return;
-    }
-    if (!evtForm.description.trim()) {
-      setEvtMsg({ type: "error", text: "Description is required." }); return;
-    }
     if (!evtForm.venue.trim()) {
       setEvtMsg({ type: "error", text: "Venue is required." }); return;
     }
@@ -1839,14 +1833,14 @@ export function Admin() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Subtitle *</label>
-                <input type="text" value={evtForm.subtitle} onChange={evtField("subtitle")} required placeholder="National Abacus Championship 2026"
+                <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Subtitle <span className="text-white/30 normal-case">(optional)</span></label>
+                <input type="text" value={evtForm.subtitle} onChange={evtField("subtitle")} placeholder="National Abacus Championship 2026"
                   className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-white placeholder-white/25 text-sm focus:outline-none focus:border-secondary/60" />
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Description *</label>
-                <textarea value={evtForm.description} onChange={evtField("description")} required rows={3}
+                <label className="block text-[10px] font-semibold text-white/50 uppercase tracking-widest mb-1">Description <span className="text-white/30 normal-case">(optional)</span></label>
+                <textarea value={evtForm.description} onChange={evtField("description")} rows={3}
                   placeholder="Brief description of the event..."
                   className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-white placeholder-white/25 text-sm focus:outline-none focus:border-secondary/60 resize-none" />
               </div>

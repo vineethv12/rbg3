@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ClipboardList, Maximize2, Minimize2, Search } from "lucide-react";
+import { Check, ClipboardList, Maximize2, Minimize2, Search, X } from "lucide-react";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -251,7 +251,13 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
           <h2 className="text-white font-bold text-lg flex items-center gap-2">
             <ClipboardList className="h-5 w-5 text-secondary" /> Daily Class Report
           </h2>
-          <span className="text-white/35 text-xs hidden sm:block">Press Esc to exit fullscreen</span>
+          <div className="flex items-center gap-3">
+            <span className="text-white/35 text-xs hidden sm:block">Press Esc to exit fullscreen</span>
+            <button type="button" onClick={() => setFullscreen(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/70 hover:text-white text-xs font-semibold transition-colors">
+              <X className="h-3.5 w-3.5" /> Exit
+            </button>
+          </div>
         </div>
         <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col gap-4 px-4 sm:px-6 py-4">
           {toolbar}

@@ -574,5 +574,41 @@
     "target": "NEw (RGA-NEW)",
     "detail": "Role: franchise",
     "created_at": "2026-07-22T16:03:08.992Z"
+  },
+  {
+    "id": 65,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "BANGALORE (BANGALORE)",
+    "detail": "Email: —",
+    "created_at": "2026-08-03T04:23:21.980Z"
+  },
+  {
+    "id": 66,
+    "action": "center_created",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "BANGALORE (BANGALORE2)",
+    "detail": "Email: —",
+    "created_at": "2026-08-03T04:23:32.354Z"
+  },
+  {
+    "id": 67,
+    "action": "login",
+    "actor_id": "BANGALORE",
+    "actor_role": "franchise",
+    "target": "BANGALORE (BANGALORE)",
+    "detail": "Role: franchise",
+    "created_at": "2026-08-03T04:28:42.898Z"
+  },
+  {
+    "id": 68,
+    "action": "login",
+    "actor_id": "BANGALORE",
+    "actor_role": "franchise",
+    "target": "BANGALORE (BANGALORE)",
+    "detail": "Role: franchise",
+    "created_at": "2026-08-03T04:30:32.085Z"
   }
 ]

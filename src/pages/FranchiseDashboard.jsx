@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, Fragment } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   LogOut, Plus, Upload, Download, Users, CheckCircle, UserCheck,
   Pencil, X, AlertCircle, Building2, Search, RefreshCw, ClipboardList,
   Video, Bell, Trash2, Send, FileText, Image as ImageIcon, Eye, EyeOff, ChevronDown, ChevronUp,
   MoreVertical, Calendar, LayoutGrid, Activity, BookOpen, MessageSquare,
-  GraduationCap, Cake, Heart
+  GraduationCap, Cake, Heart, KeyRound
 } from "lucide-react";
 import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx";
 import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
@@ -185,9 +185,31 @@ function SelectField({ label, value, onChange, options, required }) {
   );
 }
 
+function PwCell({ value, onSet }) {
+  const [show, setShow] = useState(false);
+  if (!value) return (
+    <button type="button" onClick={onSet}
+      className="inline-flex items-center gap-1 text-[11px] font-medium text-secondary/70 hover:text-secondary transition-colors"
+      title="Password was created before viewing was added. Set a new one to make it viewable.">
+      <KeyRound className="h-3 w-3" /> Set to view
+    </button>
+  );
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="font-mono text-xs text-white/70">{show ? value : "••••••"}</span>
+      <button type="button" onClick={() => setShow(v => !v)}
+        className="text-white/40 hover:text-secondary transition-colors" title={show ? "Hide password" : "Show password"}>
+        {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+      </button>
+    </span>
+  );
+}
+
 export function FranchiseDashboard() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState("students");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") || "students";
+  function setTab(newTab) { setSearchParams({ tab: newTab }, { replace: false }); }
   const [students, setStudents] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [fetchErr, setFetchErr] = useState("");
@@ -858,7 +880,7 @@ export function FranchiseDashboard() {
                   </div>
                 )}
 
-                <form onSubmit={handleFormSubmit} className="space-y-6">
+                <form onSubmit={handleFormSubmit} className="space-y-6" autoComplete="off">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     <TextField label="Student Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
                     <TextField label="Father's Name" value={form.father_name} onChange={e => setForm({ ...form, father_name: e.target.value })} required />
@@ -870,7 +892,7 @@ export function FranchiseDashboard() {
                     <SelectField label="Current Level" value={form.level} onChange={e => setForm({ ...form, level: e.target.value })} options={<><option value="" className="bg-[#0f1c2e]">Select…</option>{LEVELS.map(l => <option key={l} value={l} className="bg-[#0f1c2e]">{l}</option>)}</>} required />
                     <TextField label="Registration No." value={form.reg_no} onChange={e => setForm({ ...form, reg_no: e.target.value })} required />
                     <TextField label="Anniversary" type="date" value={form.anniversary} onChange={e => setForm({ ...form, anniversary: e.target.value })} />
-                    <TextField label="Email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+                    <TextField label="Email (optional)" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
                     {!editEnroll && <PasswordField label="Portal Password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required />}
                     <SelectField label="Status" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} options={STATUS_OPTIONS.map(s => <option key={s} value={s} className="bg-[#0f1c2e] capitalize">{s}</option>)} required />
                     
@@ -934,6 +956,7 @@ export function FranchiseDashboard() {
                   <thead className="bg-white/5 text-white/60 text-[11px] uppercase tracking-wider font-bold">
                     <tr>
                       <th className="px-5 py-4 first:rounded-tl-xl">Student Info</th>
+                      <th className="px-5 py-4">Password</th>
                       <th className="px-5 py-4">Contact</th>
                       <th className="px-5 py-4">Level</th>
                       <th className="px-5 py-4">Status</th>
@@ -942,9 +965,9 @@ export function FranchiseDashboard() {
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {loading ? (
-                      <tr><td colSpan="5" className="text-center py-12 text-white/40 font-medium"><span className="inline-block h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mb-3"></span><br/>Loading students...</td></tr>
+                      <tr><td colSpan="6" className="text-center py-12 text-white/40 font-medium"><span className="inline-block h-6 w-6 border-2 border-white/20 border-t-white rounded-full animate-spin mb-3"></span><br/>Loading students...</td></tr>
                     ) : filtered.length === 0 ? (
-                      <tr><td colSpan="5" className="text-center py-12 text-white/40 font-medium">No students found.</td></tr>
+                      <tr><td colSpan="6" className="text-center py-12 text-white/40 font-medium">No students found.</td></tr>
                     ) : (
                       filtered.slice(0, studVisible).map(s => (
                         <tr key={s.enrollment_no} className="hover:bg-white/[0.02] transition-colors group">
@@ -962,6 +985,9 @@ export function FranchiseDashboard() {
                                 <div className="text-xs text-white/40 font-mono mt-0.5">{s.enrollment_no}</div>
                               </div>
                             </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <PwCell value={s.password} onSet={() => openEdit(s)} />
                           </td>
                           <td className="px-5 py-4">
                             <div className="text-white/80">{s.mobile}</div>
@@ -987,7 +1013,7 @@ export function FranchiseDashboard() {
                                 <GraduationCap className="h-4 w-4" />
                                 <span className="text-[9px] font-semibold leading-none">Level</span>
                               </button>
-                              <button onClick={() => openEdit(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors" title="Edit">
+                              <button onClick={() => openEdit(s)} className="flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors" title="Edit student">
                                 <Pencil className="h-4 w-4" />
                                 <span className="text-[9px] font-semibold leading-none">Edit</span>
                               </button>

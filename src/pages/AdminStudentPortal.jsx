@@ -342,10 +342,14 @@ export default function AdminStudentPortal() {
   const [centers, setCenters] = useState([]);
 
   // ── Centers ──────────────────────────────────────────────────────────────
-  const [centerForm, setCenterForm] = useState({ name: "", password: "", email: "" });
+  const [centerForm, setCenterForm] = useState({ name: "", password: "", email: "", whatsapp: "" });
   const [centerPhoto, setCenterPhoto] = useState(null);
   const [centerSaving, setCenterSaving] = useState(false);
   const [centerMsg, setCenterMsg] = useState({ type: "", text: "" });
+  const [editingCenter, setEditingCenter] = useState(null);
+  const [editCenterForm, setEditCenterForm] = useState({ name: "", email: "", whatsapp: "" });
+  const [editCenterSaving, setEditCenterSaving] = useState(false);
+  const [editCenterMsg, setEditCenterMsg] = useState({ type: "", text: "" });
   const [deletingCenterId, setDeletingCenterId] = useState(null);
   const [deletingReportId, setDeletingReportId] = useState(null);
   const [loadingCenters, setLoadingCenters] = useState(false);
@@ -692,14 +696,39 @@ export default function AdminStudentPortal() {
       fd.append("name", centerForm.name);
       fd.append("password", centerForm.password);
       fd.append("email", centerForm.email || "");
+      fd.append("whatsapp", centerForm.whatsapp || "");
       if (centerPhoto) fd.append("photo", centerPhoto);
       const data = await adminFetch("portal_admin.php", { method: "POST", body: fd });
       setCenterMsg({ type: "success", text: `Created! Center ID: ${data.center_id}` });
-      setCenterForm({ name: "", password: "", email: "" });
+      setCenterForm({ name: "", password: "", email: "", whatsapp: "" });
       setCenterPhoto(null);
       loadCenters();
     } catch (err) { setCenterMsg({ type: "error", text: err.message }); }
     finally { setCenterSaving(false); }
+  }
+
+  function startEditCenter(c) {
+    setEditingCenter(c);
+    setEditCenterForm({ name: c.name || "", email: c.email || "", whatsapp: c.whatsapp || "" });
+    setEditCenterMsg({ type: "", text: "" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleEditCenterSave(e) {
+    e.preventDefault();
+    if (!editCenterForm.name.trim()) { setEditCenterMsg({ type: "error", text: "Name is required." }); return; }
+    setEditCenterSaving(true); setEditCenterMsg({ type: "", text: "" });
+    try {
+      await adminFetch("portal_admin.php", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login_id: editingCenter.login_id, ...editCenterForm }),
+      });
+      setEditCenterMsg({ type: "success", text: "Updated!" });
+      setEditingCenter(null);
+      loadCenters();
+    } catch (err) { setEditCenterMsg({ type: "error", text: err.message }); }
+    finally { setEditCenterSaving(false); }
   }
 
   function deleteReport(r) {
@@ -1140,45 +1169,84 @@ export default function AdminStudentPortal() {
       {/* ── CENTERS ── */}
       {sub === "centers" && (
         <div className="space-y-6">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
-            <h2 className="text-white font-bold text-lg flex items-center gap-2"><Plus className="h-5 w-5 text-secondary" /> Create Franchise Account</h2>
-            <form onSubmit={handleCreateCenter} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { label: "Center Name", key: "name", placeholder: "e.g. Bangalore Center", type: "text", req: true },
-                { label: "Password", key: "password", placeholder: "Min. 6 characters", type: "password", req: true },
-                { label: "Email (optional)", key: "email", placeholder: "center@example.com", type: "email" },
-              ].map(({ label, key, placeholder, type, req }) => (
-                <Field key={key} label={label} required={req}>
-                  {type === "password" ? (
-                    <PwInput value={centerForm[key]} onChange={e => setCenterForm(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} />
-                  ) : (
-                    <input type={type} value={centerForm[key]} placeholder={placeholder}
-                      onChange={e => setCenterForm(p => ({ ...p, [key]: e.target.value }))} className={inputCls} />
-                  )}
-                </Field>
-              ))}
-              <Field label="Profile Picture (optional)">
-                <div className="flex items-center gap-3">
-                  {centerPhoto && (
-                    <img src={URL.createObjectURL(centerPhoto)} alt="Preview" className="h-11 w-11 rounded-full object-cover border border-white/15" />
-                  )}
-                  <input type="file" accept="image/*" onChange={e => setCenterPhoto(e.target.files?.[0] || null)}
-                    className="text-sm text-white/60 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-white/10 file:text-white file:text-xs file:font-semibold file:cursor-pointer hover:file:bg-white/15" />
-                  {centerPhoto && (
-                    <button type="button" onClick={() => setCenterPhoto(null)} className="text-white/40 hover:text-rose-400 text-xs font-semibold">Remove</button>
-                  )}
-                </div>
-              </Field>
-              <div className="sm:col-span-2 space-y-3">
-                <Alert type={centerMsg.type} msg={centerMsg.text} />
-                <button type="submit" disabled={centerSaving}
-                  className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
-                  {centerSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <Plus className="h-4 w-4" />}
-                  {centerSaving ? "Creating…" : "Create Franchise Account"}
-                </button>
+          {editingCenter ? (
+            /* ── Edit Center Form ── */
+            <div className="bg-white/5 border border-secondary/20 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-white font-bold text-lg flex items-center gap-2"><Pencil className="h-5 w-5 text-secondary" /> Edit Franchise</h2>
+                <button onClick={() => setEditingCenter(null)} className="p-1.5 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-colors"><X className="h-5 w-5" /></button>
               </div>
-            </form>
-          </div>
+              <p className="text-white/30 text-xs font-mono">Center ID: {editingCenter.login_id}</p>
+              <form onSubmit={handleEditCenterSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4" autoComplete="off">
+                <Field label="Center Name" required>
+                  <input type="text" value={editCenterForm.name} autoComplete="off" placeholder="e.g. Bangalore Center"
+                    onChange={e => setEditCenterForm(p => ({ ...p, name: e.target.value }))} className={inputCls} />
+                </Field>
+                <Field label="Email (optional)">
+                  <input type="email" value={editCenterForm.email} autoComplete="off" placeholder="center@example.com"
+                    onChange={e => setEditCenterForm(p => ({ ...p, email: e.target.value }))} className={inputCls} />
+                </Field>
+                <Field label="WhatsApp (optional)">
+                  <input type="tel" value={editCenterForm.whatsapp} autoComplete="off" placeholder="10-digit WhatsApp number"
+                    onChange={e => setEditCenterForm(p => ({ ...p, whatsapp: e.target.value }))} className={inputCls} />
+                </Field>
+                <div className="sm:col-span-2 space-y-3">
+                  <Alert type={editCenterMsg.type} msg={editCenterMsg.text} />
+                  <div className="flex gap-3">
+                    <button type="submit" disabled={editCenterSaving}
+                      className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
+                      {editCenterSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                      {editCenterSaving ? "Saving…" : "Save Changes"}
+                    </button>
+                    <button type="button" onClick={() => setEditingCenter(null)}
+                      className="px-4 py-2 rounded-xl border border-white/15 text-white/50 hover:text-white text-sm transition-colors">Cancel</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          ) : (
+            /* ── Create Center Form ── */
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
+              <h2 className="text-white font-bold text-lg flex items-center gap-2"><Plus className="h-5 w-5 text-secondary" /> Create Franchise Account</h2>
+              <form onSubmit={handleCreateCenter} className="grid grid-cols-1 sm:grid-cols-2 gap-4" autoComplete="off">
+                {[
+                  { label: "Center Name", key: "name", placeholder: "e.g. Bangalore Center", type: "text", req: true },
+                  { label: "Password", key: "password", placeholder: "Min. 6 characters", type: "password", req: true },
+                  { label: "Email (optional)", key: "email", placeholder: "center@example.com", type: "email" },
+                  { label: "WhatsApp (optional)", key: "whatsapp", placeholder: "10-digit WhatsApp number", type: "tel" },
+                ].map(({ label, key, placeholder, type, req }) => (
+                  <Field key={key} label={label} required={req}>
+                    {type === "password" ? (
+                      <PwInput value={centerForm[key]} onChange={e => setCenterForm(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} />
+                    ) : (
+                      <input type={type} value={centerForm[key]} placeholder={placeholder} autoComplete="off"
+                        onChange={e => setCenterForm(p => ({ ...p, [key]: e.target.value }))} className={inputCls} />
+                    )}
+                  </Field>
+                ))}
+                <Field label="Profile Picture (optional)">
+                  <div className="flex items-center gap-3">
+                    {centerPhoto && (
+                      <img src={URL.createObjectURL(centerPhoto)} alt="Preview" className="h-11 w-11 rounded-full object-cover border border-white/15" />
+                    )}
+                    <input type="file" accept="image/*" onChange={e => setCenterPhoto(e.target.files?.[0] || null)}
+                      className="text-sm text-white/60 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-white/10 file:text-white file:text-xs file:font-semibold file:cursor-pointer hover:file:bg-white/15" />
+                    {centerPhoto && (
+                      <button type="button" onClick={() => setCenterPhoto(null)} className="text-white/40 hover:text-rose-400 text-xs font-semibold">Remove</button>
+                    )}
+                  </div>
+                </Field>
+                <div className="sm:col-span-2 space-y-3">
+                  <Alert type={centerMsg.type} msg={centerMsg.text} />
+                  <button type="submit" disabled={centerSaving}
+                    className="flex items-center gap-2 bg-secondary text-primary font-bold px-6 py-2.5 rounded-xl text-sm hover:bg-secondary/90 transition-all disabled:opacity-60">
+                    {centerSaving ? <span className="h-4 w-4 border-2 border-primary/40 border-t-primary rounded-full animate-spin" /> : <Plus className="h-4 w-4" />}
+                    {centerSaving ? "Creating…" : "Create Franchise Account"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -1199,12 +1267,13 @@ export default function AdminStudentPortal() {
                     <th className="text-left px-4 py-3 font-medium">Name</th>
                     <th className="text-left px-4 py-3 font-medium">Password</th>
                     <th className="text-left px-4 py-3 font-medium hidden sm:table-cell">Email</th>
+                    <th className="text-left px-4 py-3 font-medium hidden lg:table-cell">WhatsApp</th>
                     <th className="text-left px-4 py-3 font-medium hidden md:table-cell">Created</th>
                     <th className="text-right px-4 py-3 font-medium">Actions</th>
                   </tr></thead>
                   <tbody className="divide-y divide-white/5">
                     {centers.map(c => (
-                      <tr key={c.id} className="hover:bg-white/3 transition-colors">
+                      <tr key={c.login_id} className={`hover:bg-white/3 transition-colors ${editingCenter?.login_id === c.login_id ? "bg-secondary/5" : ""}`}>
                         <td className="px-5 py-3 font-mono text-secondary text-xs font-bold">{c.login_id}</td>
                         <td className="px-4 py-3 text-white font-medium">
                           <div className="flex items-center gap-2.5">
@@ -1218,9 +1287,14 @@ export default function AdminStudentPortal() {
                         </td>
                         <td className="px-4 py-3"><PwCell value={c.password} onSet={() => resetPassword(c.login_id, c.name)} /></td>
                         <td className="px-4 py-3 text-white/50 hidden sm:table-cell">{c.email || "—"}</td>
+                        <td className="px-4 py-3 text-white/50 hidden lg:table-cell">{c.whatsapp || "—"}</td>
                         <td className="px-4 py-3 text-white/30 text-xs hidden md:table-cell">{fmtDt(c.created_at)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
+                            <button onClick={() => startEditCenter(c)} title="Edit center details"
+                              className="flex items-center gap-1 text-white/40 text-xs hover:text-secondary transition-colors">
+                              <Pencil className="h-3.5 w-3.5" /> Edit
+                            </button>
                             <button onClick={() => resetPassword(c.login_id, c.name)}
                               className="flex items-center gap-1 text-white/40 text-xs hover:text-secondary transition-colors">
                               <KeyRound className="h-3.5 w-3.5" /> Reset

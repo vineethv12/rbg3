@@ -159,5 +159,27 @@
     "role": "franchise",
     "center_id": "TEST",
     "created_at": "2026-07-22T15:58:41.778Z"
+  },
+  {
+    "login_id": "BANGALORE",
+    "name": "BANGALORE",
+    "email": "",
+    "photo": "",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "role": "franchise",
+    "center_id": "BANGALORE",
+    "created_at": "2026-08-03T04:23:21.870Z"
+  },
+  {
+    "login_id": "BANGALORE2",
+    "name": "BANGALORE",
+    "email": "",
+    "photo": "",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "role": "franchise",
+    "center_id": "BANGALORE2",
+    "created_at": "2026-08-03T04:23:32.353Z"
   }
 ]
