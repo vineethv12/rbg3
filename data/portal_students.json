@@ -16,10 +16,11 @@
     "address": "asda",
     "blood_group": "",
     "gender": "Female",
-    "parent_name": "",
-    "parent_contact": "",
-    "email": null,
+    "parent_name": "asda",
+    "parent_contact": "1232432432",
+    "email": "",
     "notes": "",
-    "created_at": "2026-08-03T06:42:28.810Z"
+    "created_at": "2026-08-03T06:42:28.810Z",
+    "updated_at": "2026-08-03T07:03:22.698Z"
   }
 ]

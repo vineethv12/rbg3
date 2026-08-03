@@ -8,8 +8,7 @@ import {
   ClipboardList, Video, Bell, UserCircle, ChevronDown, ChevronUp,
   Pencil, Camera, X, Calendar as CalendarIcon, Filter, 
   ChevronLeft, ChevronRight, MessageCircle, Send,
-  FileText, PlayCircle, Info, Target, BookOpen, PenLine,
-  Award
+  FileText, PlayCircle, Info, Target, BookOpen, PenLine
 } from "lucide-react";
 
 const API_BASE = "/api";
@@ -199,7 +198,6 @@ export function StudentDashboard() {
   const [reportTo, setReportTo]     = useState("");
   const [rptVisible, setRptVisible] = useState(15);
   const [showChart, setShowChart]   = useState(false);
-  const [showBadges, setShowBadges] = useState(false);
 
   // Help / WhatsApp enquiry
   const [helpTopic, setHelpTopic] = useState(HELP_TOPICS[0]);
@@ -238,32 +236,6 @@ export function StudentDashboard() {
     // Hide floating help button when on the help tab
     setShowFloatingHelp(tab !== "help");
   }, [tab]);
-
-  function computeBadges(all) {
-    const present = all.filter(r => r.attendance === "present");
-    const presentCount = present.length;
-    // Perfect month: any calendar month with 4+ reports, all present
-    const byMonth = {};
-    for (const r of all) {
-      const m = (r.report_date || "").slice(0, 7);
-      if (!m) continue;
-      (byMonth[m] = byMonth[m] || []).push(r);
-    }
-    const perfectMonth = Object.values(byMonth).some(rs => rs.length >= 4 && rs.every(r => r.attendance === "present"));
-    // Speed riser: best direct view improved by 5+ over the first recorded one
-    const chrono = [...present].sort((a, b) => (a.report_date || "").localeCompare(b.report_date || ""));
-    const firstDv = chrono.find(r => Number(r.sw_direct_view) > 0);
-    const bestDv = Math.max(0, ...present.map(r => Number(r.sw_direct_view) || 0));
-    const speedRiser = firstDv && bestDv - Number(firstDv.sw_direct_view) >= 5;
-    return [
-      { label: "First Class", desc: "Attended your first class", earned: presentCount >= 1 },
-      { label: "10 Classes", desc: "Attended 10 classes", earned: presentCount >= 10 },
-      { label: "25 Classes", desc: "Attended 25 classes", earned: presentCount >= 25 },
-      { label: "50 Classes", desc: "Attended 50 classes", earned: presentCount >= 50 },
-      { label: "Perfect Month", desc: "A full month with no absences (4+ classes)", earned: perfectMonth },
-      { label: "Speed Riser", desc: "Direct view speed up by 5+ since you started", earned: !!speedRiser },
-    ];
-  }
 
   async function loadProfile() {
     setLoading(true); setFetchErr("");
@@ -485,38 +457,6 @@ export function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Achievement badges */}
-                {reports.length > 0 && (
-                  <div className="bg-[#0f1c2e]/80 border border-white/5 rounded-2xl backdrop-blur-sm overflow-hidden">
-                    <button onClick={() => setShowBadges(v => !v)}
-                      className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-white/5 transition-colors">
-                      <span className="flex items-center gap-2.5">
-                        <span className="h-8 w-8 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
-                          <Award className="h-4 w-4" />
-                        </span>
-                        <span className="font-semibold text-sm text-white">My Achievements</span>
-                      </span>
-                      {showBadges ? <ChevronUp className="h-4 w-4 text-white/40" /> : <ChevronDown className="h-4 w-4 text-white/40" />}
-                    </button>
-                    {showBadges && (
-                      <div className="border-t border-white/5 p-5">
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                          {computeBadges(reports).map(b => (
-                            <div key={b.label} title={b.desc}
-                              className={`rounded-xl border p-3 text-center transition-all ${b.earned
-                                ? "bg-secondary/10 border-secondary/30"
-                                : "bg-white/[0.02] border-white/5 opacity-40"}`}>
-                              <Award className={`h-6 w-6 mx-auto mb-1.5 ${b.earned ? "text-secondary" : "text-white/30"}`} />
-                              <div className={`text-xs font-bold ${b.earned ? "text-white" : "text-white/40"}`}>{b.label}</div>
-                              <div className="text-[10px] text-white/40 mt-0.5 leading-tight">{b.desc}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 <div className="grid md:grid-cols-3 gap-6">
                   {/* Left Column: Chart & Calendar */}
                   <div className="md:col-span-2 space-y-6">
@@ -527,13 +467,13 @@ export function StudentDashboard() {
                           <span className="h-8 w-8 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
                             <PenLine className="h-4 w-4" />
                           </span>
-                          <span className="font-semibold text-sm text-white">Speed Writing Progress</span>
+                          <span className="font-semibold text-sm text-white">Progress Chart</span>
                         </span>
                         {showChart ? <ChevronUp className="h-4 w-4 text-white/40" /> : <ChevronDown className="h-4 w-4 text-white/40" />}
                       </button>
                       {showChart && (
                         <div className="border-t border-white/5 p-1">
-                          <SwProgressChart reports={filteredReports} title="Speed Writing Progress" />
+                          <SwProgressChart reports={filteredReports} title="Progress Chart" />
                         </div>
                       )}
                     </div>
@@ -611,6 +551,8 @@ export function StudentDashboard() {
                                   { label: "Direct View", val: r.sw_direct_view ?? 0, always: true },
                                   { label: "Indirect View", val: r.sw_indirect_view ?? 0, always: true },
                                   { label: "Right/Left Hand Writing", val: (r.sw_hand_writing ?? r.sw_right_hand_writing) ?? 0, always: true },
+                                  { label: "Number Drop", val: r.number_drop ?? 0, always: true },
+                                  { label: "Decimal Drop", val: r.decimal_drop ?? 0, always: true },
                                   { label: "Listening", val: r.listening },
                                 ].filter(i => i.always || i.val).map(item => (
                                   <div key={item.label} className="bg-white/[0.03] border border-white/5 rounded-xl p-3">
@@ -903,11 +845,11 @@ export function StudentDashboard() {
                     </div>
                     
                     <div className="flex-1 text-center sm:text-left mt-2 sm:mt-0">
-                      <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/30 border border-white/10 text-[10px] font-bold uppercase tracking-widest text-secondary mb-3">
-                        Student ID
-                      </div>
-                      <h2 className="text-3xl font-bold text-white tracking-tight mb-1">{student.name}</h2>
-                      <p className="font-mono text-white/60 mb-4 tracking-wide">{student.enrollment_no}</p>
+                      <h2 className="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-2">{student.name}</h2>
+                      <p className="text-white/60 mb-4 tracking-wide">
+                        <span className="text-white/40 text-xs font-semibold uppercase tracking-wider mr-2">Student ID:</span>
+                        <span className="font-mono text-white/70 text-sm">{student.enrollment_no}</span>
+                      </p>
                       
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
                         <span className={`px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider border ${STATUS_COLORS[student.status] || ""}`}>{student.status}</span>

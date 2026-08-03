@@ -17,6 +17,7 @@ import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
 import { EventRegTable, EventRegFullscreen, FullscreenButton } from "../components/portal/EventRegDetails.jsx";
+import { VideoLibrary } from "../components/portal/VideoLibrary.jsx";
 
 const API_BASE = "/api";
 const pw = () => sessionStorage.getItem("rga_admin") || "";
@@ -104,8 +105,8 @@ function StudentDetailModal({ student, onClose }) {
     ["Level", s.level],
     ["Status", s.status],
     ["Mobile", s.mobile],
-    ["Parent Name", s.parent_name],
-    ["Parent Contact", s.parent_contact],
+    ["Guardian Name", s.parent_name],
+    ["Guardian Phone Number", s.parent_contact],
     ["Email", s.email],
     ["Anniversary", s.anniversary],
     ["Center", s.center_name || s.center_id],
@@ -567,6 +568,7 @@ export default function AdminStudentPortal() {
   const [evCenterFilter, setEvCenterFilter] = useState("");
   const [evFullId, setEvFullId] = useState(null);
   const [evRowDeleting, setEvRowDeleting] = useState(null); // { regId, rowIndex }
+  const [vidListCenter, setVidListCenter] = useState("");
   const [vidMsg, setVidMsg] = useState({ type: "", text: "" });
   const vidFileRef = useRef();
 
@@ -2024,7 +2026,7 @@ export default function AdminStudentPortal() {
         <div className="space-y-6">
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
             <h2 className="text-white font-bold text-lg flex items-center gap-2"><Upload className="h-5 w-5 text-secondary" /> Upload Learning Video</h2>
-            <p className="text-white/50 text-sm">Videos auto-delete 3 days after upload.</p>
+            <p className="text-white/50 text-sm">Videos auto-delete 7 days after upload.</p>
             <form onSubmit={handleVideoUpload} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Center" required>
@@ -2076,39 +2078,24 @@ export default function AdminStudentPortal() {
           </div>
 
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-white font-bold flex items-center gap-2"><Video className="h-4 w-4 text-secondary" /> Active Videos</h3>
-              <button onClick={loadVideos} className="p-2 rounded-xl hover:bg-white/8 text-white/40 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
-            </div>
-            {videos.length === 0 ? (
-              <div className="py-8 text-center text-white/30"><Video className="h-8 w-8 mx-auto mb-2 opacity-40" /><p className="text-sm">No active videos.</p></div>
-            ) : (
-              <div className="space-y-3">
-                {videos.map(v => (
-                  <div key={v.id} className="flex items-start justify-between bg-white/3 border border-white/10 rounded-xl px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-white font-medium truncate">{v.title}</p>
-                      <p className="text-white/40 text-xs mt-0.5">
-                        Center: {v.center_id} · {v.students_count} student(s)
-                        · Uploaded {fmtDt(v.uploaded_at)}
-                        · Expires {fmtDt(v.expires_at)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-                      <a href={v.url} target="_blank" rel="noreferrer" className="text-secondary text-sm hover:underline">View</a>
-                      <button onClick={() => setDeleteTarget({
-                          type: "video", video_id: v.id, title: "Delete Video",
-                          subtitle: "Are you sure you want to permanently remove this video?",
-                          rows: [["Title", v.title], ["Center", v.center_id], ["Students", String(v.students_count)]],
-                        })}
-                        className="p-2 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-colors" title="Delete video">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-white font-bold flex items-center gap-2"><Video className="h-4 w-4 text-secondary" /> Uploaded Videos</h3>
+              <div className="flex items-center gap-2">
+                <select value={vidListCenter} onChange={e => setVidListCenter(e.target.value)} className={selectCls + " !w-auto"}>
+                  <option value="" className="bg-gray-900">All centers</option>
+                  {centers.map(c => <option key={c.login_id} value={c.login_id} className="bg-gray-900">{c.login_id}</option>)}
+                </select>
+                <button onClick={loadVideos} className="p-2 rounded-xl hover:bg-white/8 text-white/40 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
               </div>
-            )}
+            </div>
+            <VideoLibrary
+              videos={vidListCenter ? videos.filter(v => v.center_id === vidListCenter) : videos}
+              showCenter
+              onDelete={v => setDeleteTarget({
+                type: "video", video_id: v.id, title: "Delete Video",
+                subtitle: "Are you sure you want to permanently remove this video?",
+                rows: [["Title", v.title], ["Center", v.center_id], ["Students", String((v.recipients || []).length)]],
+              })} />
           </div>
         </div>
       )}

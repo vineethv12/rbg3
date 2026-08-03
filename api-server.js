@@ -885,7 +885,7 @@ app.get("/api/portal_profile.php", (req, res) => {
   const users = readJson(PORTAL_USERS_FILE, []);
   const u = users.find(x => x.login_id === claims.login_id);
   if (!u) return res.status(404).json({ error: "User not found" });
-  res.json({ login_id: u.login_id, name: u.name, email: u.email || "", photo: u.photo || "" });
+  res.json({ login_id: u.login_id, name: u.name, email: u.email || "", whatsapp: u.whatsapp || "", photo: u.photo || "" });
 });
 
 app.post("/api/portal_profile.php", (req, res, next) => {
@@ -902,16 +902,28 @@ app.post("/api/portal_profile.php", (req, res, next) => {
     return res.status(404).json({ error: "User not found" });
   }
   const removePhoto = String(req.body?.remove_photo || "") === "1";
+  const changes = [];
+  // Text detail updates (name, email, whatsapp)
+  for (const f of ["name", "email", "whatsapp"]) {
+    if (req.body?.[f] !== undefined) {
+      const v = String(req.body[f]).trim();
+      if (f === "name" && !v) return res.status(400).json({ error: "Name cannot be empty" });
+      if (users[idx][f] !== v) { users[idx][f] = v; changes.push(f); }
+    }
+  }
   if (req.file) {
     users[idx].photo = `/uploads/centers/${await optimizeUploadedImage(req.file)}`;
+    changes.push("photo");
   } else if (removePhoto) {
     users[idx].photo = "";
-  } else {
-    return res.status(400).json({ error: "No photo provided" });
+    changes.push("photo removed");
+  }
+  if (!changes.length) {
+    return res.status(400).json({ error: "No changes provided" });
   }
   writeJson(PORTAL_USERS_FILE, users);
-  auditLog("center_profile_updated", claims.login_id, "franchise", claims.login_id, removePhoto && !req.file ? "Profile photo removed" : "Profile photo updated");
-  res.json({ success: true, photo: users[idx].photo });
+  auditLog("center_profile_updated", claims.login_id, "franchise", claims.login_id, `Updated: ${changes.join(", ")}`);
+  res.json({ success: true, photo: users[idx].photo, name: users[idx].name, email: users[idx].email, whatsapp: users[idx].whatsapp });
 });
 
 app.delete("/api/portal_admin.php", (req, res) => {
@@ -1125,6 +1137,8 @@ function generateEnrollmentNo(students, center_id, name) {
 
 // ── clamp helper ──────────────────────────────────────────────────────────────
 const clampInt = (v, max) => Math.max(0, Math.min(max, parseInt(v) || 0));
+// Like clampInt but keeps decimals (e.g. 1.3, 1.4), rounded to 2 dp.
+const clampDec = (v, max) => Math.max(0, Math.min(max, Math.round((parseFloat(v) || 0) * 100) / 100));
 
 // ── nextId helper (for reports/videos/notifications) ─────────────────────────
 function nextId(arr) {
@@ -1700,12 +1714,12 @@ app.post("/api/portal_reports.php", (req, res) => {
   const id = nextId(reports);
   const newReport = {
     id, enrollment_no, center_id, report_date, attendance,
-    sw_direct_view: clampInt(body.sw_direct_view ?? 0, 20),
-    sw_indirect_view: clampInt(body.sw_indirect_view ?? 0, 20),
-    sw_right_hand_writing: clampInt(body.sw_hand_writing ?? body.sw_right_hand_writing ?? 0, 20),
-    sw_left_hand_writing: clampInt(body.sw_left_hand_writing ?? 0, 20),
-    number_drop: clampInt(body.number_drop ?? 0, 999),
-    decimal_drop: clampInt(body.decimal_drop ?? 0, 999),
+    sw_direct_view: clampDec(body.sw_direct_view ?? 0, 20),
+    sw_indirect_view: clampDec(body.sw_indirect_view ?? 0, 20),
+    sw_right_hand_writing: clampDec(body.sw_hand_writing ?? body.sw_right_hand_writing ?? 0, 20),
+    sw_left_hand_writing: clampDec(body.sw_left_hand_writing ?? 0, 20),
+    number_drop: clampDec(body.number_drop ?? 0, 999),
+    decimal_drop: clampDec(body.decimal_drop ?? 0, 999),
     pagework_type,
     book_a_page: clampInt(body.book_a_page ?? 0, 100),
     book_b_page: clampInt(body.book_b_page ?? 0, 100),
@@ -1770,12 +1784,12 @@ app.post("/api/portal_reports_bulk.php", (req, res) => {
     const attendance = (item.attendance || "present") === "absent" ? "absent" : "present";
     const newReport = {
       id: nextId(reports), enrollment_no, center_id, report_date, attendance,
-      sw_direct_view: clampInt(item.sw_direct_view ?? 0, 20),
-      sw_indirect_view: clampInt(item.sw_indirect_view ?? 0, 20),
-      sw_right_hand_writing: clampInt(item.sw_hand_writing ?? item.sw_right_hand_writing ?? 0, 20),
-      sw_left_hand_writing: clampInt(item.sw_left_hand_writing ?? 0, 20),
-      number_drop: clampInt(item.number_drop ?? 0, 999),
-      decimal_drop: clampInt(item.decimal_drop ?? 0, 999),
+      sw_direct_view: clampDec(item.sw_direct_view ?? 0, 20),
+      sw_indirect_view: clampDec(item.sw_indirect_view ?? 0, 20),
+      sw_right_hand_writing: clampDec(item.sw_hand_writing ?? item.sw_right_hand_writing ?? 0, 20),
+      sw_left_hand_writing: clampDec(item.sw_left_hand_writing ?? 0, 20),
+      number_drop: clampDec(item.number_drop ?? 0, 999),
+      decimal_drop: clampDec(item.decimal_drop ?? 0, 999),
       pagework_type: (item.pagework_type || "class") === "homework" ? "homework" : "class",
       book_a_page: clampInt(item.book_a_page ?? 0, 100),
       book_b_page: clampInt(item.book_b_page ?? 0, 100),
@@ -1831,12 +1845,12 @@ app.put("/api/portal_reports.php", (req, res) => {
     ...existing,
     report_date, attendance, pagework_type,
     enrollment_no: (body.enrollment_no || existing.enrollment_no).trim(),
-    sw_direct_view: clampInt(body.sw_direct_view ?? existing.sw_direct_view, 20),
-    sw_indirect_view: clampInt(body.sw_indirect_view ?? existing.sw_indirect_view, 20),
-    sw_right_hand_writing: clampInt(body.sw_hand_writing ?? body.sw_right_hand_writing ?? existing.sw_right_hand_writing ?? existing.sw_hand_writing ?? 0, 20),
-    sw_left_hand_writing: clampInt(body.sw_left_hand_writing ?? existing.sw_left_hand_writing ?? 0, 20),
-    number_drop: clampInt(body.number_drop ?? existing.number_drop, 999),
-    decimal_drop: clampInt(body.decimal_drop ?? existing.decimal_drop, 999),
+    sw_direct_view: clampDec(body.sw_direct_view ?? existing.sw_direct_view, 20),
+    sw_indirect_view: clampDec(body.sw_indirect_view ?? existing.sw_indirect_view, 20),
+    sw_right_hand_writing: clampDec(body.sw_hand_writing ?? body.sw_right_hand_writing ?? existing.sw_right_hand_writing ?? existing.sw_hand_writing ?? 0, 20),
+    sw_left_hand_writing: clampDec(body.sw_left_hand_writing ?? existing.sw_left_hand_writing ?? 0, 20),
+    number_drop: clampDec(body.number_drop ?? existing.number_drop, 999),
+    decimal_drop: clampDec(body.decimal_drop ?? existing.decimal_drop, 999),
     book_a_page: clampInt(body.book_a_page ?? existing.book_a_page, 100),
     book_b_page: clampInt(body.book_b_page ?? existing.book_b_page, 100),
     hw_book_a_page: clampInt(body.hw_book_a_page ?? existing.hw_book_a_page ?? 0, 100),
@@ -1894,11 +1908,19 @@ app.get("/api/portal_videos.php", (req, res) => {
   if (!claims) return;
   const videos = purgeExpiredVideos();
 
+  const allStudents = readJson(PORTAL_STUDENTS_FILE, []);
+  const nameOf = en => {
+    const s = allStudents.find(x => x.enrollment_no === en);
+    return s ? s.name : en;
+  };
+  const recipients = v => (v.students || []).map(en => ({ enrollment_no: en, name: nameOf(en) }));
+
   if (claims.role === "admin") {
     const rows = videos.map(v => ({
       id: v.id, center_id: v.center_id, title: v.title, filename: v.filename,
       uploaded_at: v.uploaded_at, expires_at: v.expires_at,
       url: `/uploads/videos/${v.filename}`, students_count: (v.students || []).length,
+      recipients: recipients(v),
     }));
     return res.json(rows);
   }
@@ -1913,7 +1935,7 @@ app.get("/api/portal_videos.php", (req, res) => {
   if (claims.role === "franchise") {
     const rows = videos
       .filter(v => v.center_id === claims.center_id)
-      .map(v => ({ id: v.id, title: v.title, filename: v.filename, uploaded_at: v.uploaded_at, expires_at: v.expires_at, url: `/uploads/videos/${v.filename}`, students: v.students || [] }));
+      .map(v => ({ id: v.id, title: v.title, filename: v.filename, uploaded_at: v.uploaded_at, expires_at: v.expires_at, url: `/uploads/videos/${v.filename}`, students: v.students || [], recipients: recipients(v) }));
     return res.json(rows);
   }
 
@@ -2289,12 +2311,19 @@ app.post("/api/portal_notifications.php", (req, res) => {
   const id = nextId(notifs);
 
   if (scope === "student") {
-    const enrollment = (body.target_enrollment_no || "").trim();
-    if (!enrollment) return res.status(400).json({ error: "Select a student" });
+    const enrollNos = Array.isArray(body.target_enrollment_nos)
+      ? body.target_enrollment_nos.map(x => String(x || "").trim()).filter(Boolean)
+      : [(body.target_enrollment_no || "").trim()].filter(Boolean);
+    if (!enrollNos.length) return res.status(400).json({ error: "Select at least one student" });
     const students = readJson(PORTAL_STUDENTS_FILE, []);
-    if (!students.find(s => s.enrollment_no === enrollment && s.center_id === center_id))
-      return res.status(404).json({ error: "Student not found in your center" });
-    notifs.push({ id, scope: "student", target_center_id: center_id, target_enrollment_no: enrollment, title, message, sender_role: "franchise", sender_id: claims.login_id, created_at: new Date().toISOString() });
+    const valid = new Set(students.filter(s => s.center_id === center_id).map(s => s.enrollment_no));
+    const bad = enrollNos.filter(en => !valid.has(en));
+    if (bad.length) return res.status(404).json({ error: `Students not in your center: ${bad.join(", ")}` });
+    let curId = id;
+    for (const en of [...new Set(enrollNos)]) {
+      notifs.push({ id: curId, scope: "student", target_center_id: center_id, target_enrollment_no: en, title, message, sender_role: "franchise", sender_id: claims.login_id, created_at: new Date().toISOString() });
+      curId += 1;
+    }
   } else {
     notifs.push({ id, scope: "center_students", target_center_id: center_id, target_enrollment_no: "", title, message, sender_role: "franchise", sender_id: claims.login_id, created_at: new Date().toISOString() });
   }
@@ -2342,8 +2371,18 @@ app.get("/api/portal_admin_students.php", (req, res) => {
 
   if (type === "videos") {
     const videos = purgeExpiredVideos();
+    const allStudents = readJson(PORTAL_STUDENTS_FILE, []);
+    const nameOf = en => {
+      const s = allStudents.find(x => x.enrollment_no === en);
+      return s ? s.name : en;
+    };
     return res.json(
-      videos.map(v => ({ ...v, students_count: (v.students || []).length, url: `/uploads/videos/${v.filename}` }))
+      videos.map(v => ({
+        ...v,
+        students_count: (v.students || []).length,
+        url: `/uploads/videos/${v.filename}`,
+        recipients: (v.students || []).map(en => ({ enrollment_no: en, name: nameOf(en) })),
+      }))
         .sort((a, b) => (b.uploaded_at || "") < (a.uploaded_at || "") ? -1 : 1)
     );
   }

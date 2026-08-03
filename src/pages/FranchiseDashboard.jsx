@@ -6,10 +6,11 @@ import {
   Pencil, X, AlertCircle, Building2, Search, RefreshCw, ClipboardList,
   Video, Bell, Trash2, Send, FileText, Image as ImageIcon, Eye, EyeOff, ChevronDown, ChevronUp,
   MoreVertical, Calendar, LayoutGrid, Activity, BookOpen, MessageSquare,
-  GraduationCap, Cake, Heart, KeyRound
+  GraduationCap, Cake, Heart, KeyRound, UserCircle, Save
 } from "lucide-react";
 import { StudentMultiSelect } from "../components/portal/StudentMultiSelect.jsx";
 import { BulkReportTable } from "../components/portal/BulkReportTable.jsx";
+import { VideoLibrary } from "../components/portal/VideoLibrary.jsx";
 import { WhatsAppModal } from "../components/portal/WhatsAppModal.jsx";
 import { StudentHistoryModal } from "../components/portal/StudentHistoryModal.jsx";
 import { EventRegTable, EventRegFullscreen, FullscreenButton } from "../components/portal/EventRegDetails.jsx";
@@ -52,8 +53,8 @@ function StudentDetailModal({ student, onClose }) {
     ["Level", s.level],
     ["Status", s.status],
     ["Mobile", s.mobile],
-    ["Parent Name", s.parent_name],
-    ["Parent Contact", s.parent_contact],
+    ["Guardian Name", s.parent_name],
+    ["Guardian Phone Number", s.parent_contact],
     ["Email", s.email],
     ["Anniversary", s.anniversary],
     ["Joined", fmtDt(s.join_date || s.created_at)],
@@ -325,6 +326,13 @@ export function FranchiseDashboard() {
   const [profileFile, setProfileFile] = useState(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState("");
+  // Profile tab (details editing)
+  const [profDetails, setProfDetails] = useState({ name: "", email: "", whatsapp: "" });
+  const [profDetSaving, setProfDetSaving] = useState(false);
+  const [profDetMsg, setProfDetMsg] = useState({ type: "", text: "" });
+  const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwFormMsg, setPwFormMsg] = useState({ type: "", text: "" });
   const [rptDateFrom, setRptDateFrom] = useState("");
   const [rptDateTo, setRptDateTo] = useState("");
   const [rptSelectedStudents, setRptSelectedStudents] = useState([]);
@@ -353,7 +361,7 @@ export function FranchiseDashboard() {
 
   // Notifications
   const [notifScope, setNotifScope] = useState("center_students");
-  const [notifStudent, setNotifStudent] = useState("");
+  const [notifStudentsSel, setNotifStudentsSel] = useState([]);
   const [notifTitle, setNotifTitle] = useState("");
   const [notifMsg, setNotifMsg]   = useState("");
   const [notifSending, setNotifSending] = useState(false);
@@ -406,6 +414,7 @@ export function FranchiseDashboard() {
     try {
       const p = await apiFetch("portal_profile.php");
       setProfilePhoto(p.photo || "");
+      setProfDetails({ name: p.name || "", email: p.email || "", whatsapp: p.whatsapp || "" });
     } catch (_) { /* non-blocking */ }
   }
   useEffect(() => { loadProfile(); }, []);
@@ -423,6 +432,42 @@ export function FranchiseDashboard() {
       setProfileOpen(false);
     } catch (err) { setProfileMsg("Failed: " + err.message); }
     finally { setProfileSaving(false); }
+  }
+
+  async function handleProfDetailsSave(e) {
+    e.preventDefault();
+    setProfDetMsg({ type: "", text: "" });
+    if (!profDetails.name.trim()) { setProfDetMsg({ type: "error", text: "Name is required." }); return; }
+    setProfDetSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("name", profDetails.name);
+      fd.append("email", profDetails.email);
+      fd.append("whatsapp", profDetails.whatsapp);
+      await apiFetch("portal_profile.php", { method: "POST", body: fd });
+      setProfDetMsg({ type: "success", text: "Profile updated." });
+      sessionStorage.setItem("rga_portal_name", profDetails.name.trim());
+    } catch (err) { setProfDetMsg({ type: "error", text: err.message }); }
+    finally { setProfDetSaving(false); }
+  }
+
+  async function handlePwChange(e) {
+    e.preventDefault();
+    setPwFormMsg({ type: "", text: "" });
+    if (!pwForm.current || !pwForm.next) { setPwFormMsg({ type: "error", text: "Fill in all fields." }); return; }
+    if (pwForm.next.length < 6) { setPwFormMsg({ type: "error", text: "New password must be at least 6 characters." }); return; }
+    if (pwForm.next !== pwForm.confirm) { setPwFormMsg({ type: "error", text: "Passwords do not match." }); return; }
+    setPwSaving(true);
+    try {
+      await apiFetch("portal_change_password.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: pwForm.current, new_password: pwForm.next }),
+      });
+      setPwFormMsg({ type: "success", text: "Password changed." });
+      setPwForm({ current: "", next: "", confirm: "" });
+    } catch (err) { setPwFormMsg({ type: "error", text: err.message }); }
+    finally { setPwSaving(false); }
   }
 
   function logout() {
@@ -865,19 +910,19 @@ export function FranchiseDashboard() {
     e.preventDefault();
     setNotifResult({ type: "", text: "" });
     if (!notifMsg.trim()) { setNotifResult({ type: "error", text: "Enter a message." }); return; }
-    if (notifScope === "student" && !notifStudent) { setNotifResult({ type: "error", text: "Select a student." }); return; }
+    if (notifScope === "student" && notifStudentsSel.length === 0) { setNotifResult({ type: "error", text: "Select at least one student." }); return; }
     setNotifSending(true);
     try {
       await apiFetch("portal_notifications.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scope: notifScope, target_enrollment_no: notifStudent,
+          scope: notifScope, target_enrollment_nos: notifStudentsSel,
           title: notifTitle, message: notifMsg,
         }),
       });
-      setNotifResult({ type: "success", text: "Notification sent." });
-      setNotifTitle(""); setNotifMsg(""); setNotifStudent("");
+      setNotifResult({ type: "success", text: notifScope === "student" ? `Notification sent to ${notifStudentsSel.length} student(s).` : "Notification sent." });
+      setNotifTitle(""); setNotifMsg(""); setNotifStudentsSel([]);
     } catch (err) { setNotifResult({ type: "error", text: err.message }); }
     finally { setNotifSending(false); }
   }
@@ -902,7 +947,8 @@ export function FranchiseDashboard() {
     { key: "reports",       icon: ClipboardList,  label: "Reports" },
     { key: "videos",        icon: Video,          label: "Videos" },
     { key: "events",        icon: Calendar,       label: "Events" },
-    { key: "notifications", icon: Bell,           label: "Inbox" },
+    { key: "notifications", icon: Bell,           label: "Notifications" },
+    { key: "profile",       icon: UserCircle,     label: "Profile" },
   ];
 
   const unreadCount = inbox.filter(n => !n.is_read && !localReadIds.has(n.id)).length;
@@ -930,7 +976,6 @@ export function FranchiseDashboard() {
             <div className="flex items-center gap-4">
               <div className="flex flex-col items-end mr-2">
                 <span className="text-sm font-semibold text-white">{getName()}</span>
-                <span className="text-[10px] text-secondary uppercase tracking-wider">{getCenterId() || "Center"}</span>
               </div>
               <button onClick={() => { setProfileOpen(true); setProfileFile(null); setProfileMsg(""); }}
                 className="relative h-10 w-10 rounded-full bg-white/10 border border-white/20 hidden sm:flex items-center justify-center overflow-hidden group"
@@ -1461,7 +1506,7 @@ export function FranchiseDashboard() {
           <div className="space-y-6 animate-in fade-in duration-300">
             <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
               <h2 className="text-xl font-bold tracking-tight mb-2 flex items-center gap-2"><Video className="h-5 w-5 text-secondary" /> Upload Learning Video</h2>
-              <p className="text-white/50 text-sm mb-6">Videos are automatically deleted 3 days after upload.</p>
+              <p className="text-white/50 text-sm mb-6">Videos are automatically deleted 7 days after upload.</p>
               <form onSubmit={handleVideoUpload} className="space-y-6">
                 <TextField label="Video Title" value={vidTitle} onChange={e => setVidTitle(e.target.value)} placeholder="e.g. Abacus Level 1 — Lesson 3" required />
                 <div>
@@ -1499,37 +1544,8 @@ export function FranchiseDashboard() {
             </div>
 
             <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm p-6">
-              <h3 className="font-bold text-lg mb-6">Active Videos</h3>
-              {videos.length === 0 ? (
-                <div className="text-center py-12 text-white/40">
-                  <Video className="h-10 w-10 mx-auto mb-3 opacity-20" />
-                  <p>No active videos uploaded.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {videos.map(v => (
-                    <div key={v.id} className="bg-white/5 border border-white/10 rounded-xl p-5 hover:bg-white/[0.07] transition-colors relative group">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="h-10 w-10 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
-                          <Video className="h-5 w-5" />
-                        </div>
-                        <button onClick={() => handleDeleteVideo(v.id, v.title)} title="Delete video" className="p-2 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <h4 className="font-bold text-white mb-2 line-clamp-2" title={v.title}>{v.title}</h4>
-                      <div className="space-y-1.5 text-xs text-white/50 mb-4">
-                        <p className="flex items-center gap-2"><Calendar className="h-3.5 w-3.5" /> Uploaded {fmtDt(v.uploaded_at).split(',')[0]}</p>
-                        <p className="flex items-center gap-2 text-amber-400/70"><Activity className="h-3.5 w-3.5" /> Expires {fmtDt(v.expires_at).split(',')[0]}</p>
-                        <p className="flex items-center gap-2"><Users className="h-3.5 w-3.5" /> {v.students?.length ?? 0} students assigned</p>
-                      </div>
-                      <a href={v.url} target="_blank" rel="noreferrer" className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2 text-white">
-                        <Eye className="h-4 w-4 text-secondary" /> View Video
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h3 className="font-bold text-lg mb-6 flex items-center gap-2"><Video className="h-5 w-5 text-secondary" /> Uploaded Videos</h3>
+              <VideoLibrary videos={videos} onDelete={v => handleDeleteVideo(v.id, v.title)} />
             </div>
           </div>
         )}
@@ -1648,8 +1664,28 @@ export function FranchiseDashboard() {
                   <SelectField label="Send To" value={notifScope} onChange={e => setNotifScope(e.target.value)}
                     options={<><option value="center_students" className="bg-[#0f1c2e]">All my students</option><option value="student" className="bg-[#0f1c2e]">A specific student</option></>} />
                   {notifScope === "student" && (
-                    <SelectField label="Student" value={notifStudent} onChange={e => setNotifStudent(e.target.value)}
-                      options={<><option value="" className="bg-[#0f1c2e]">Select student…</option>{students.map(s => <option key={s.enrollment_no} value={s.enrollment_no} className="bg-[#0f1c2e]">{s.name} ({s.enrollment_no})</option>)}</>} />
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="block text-white/60 text-[11px] font-bold uppercase tracking-wider">Students <span className="text-secondary">*</span></label>
+                        <button type="button"
+                          onClick={() => setNotifStudentsSel(notifStudentsSel.length === students.length ? [] : students.map(s => s.enrollment_no))}
+                          className="text-[11px] font-semibold text-secondary/80 hover:text-secondary transition-colors">
+                          {notifStudentsSel.length === students.length && students.length > 0 ? "Clear all" : "Select all"}
+                        </button>
+                      </div>
+                      <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-[#081b30]/50 divide-y divide-white/5">
+                        {students.length === 0 && <p className="text-white/30 text-sm p-3">No students in your center.</p>}
+                        {students.map(s => (
+                          <label key={s.enrollment_no} className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-white/5 transition-colors">
+                            <input type="checkbox" className="accent-[#22d3ee] h-4 w-4 flex-shrink-0"
+                              checked={notifStudentsSel.includes(s.enrollment_no)}
+                              onChange={() => setNotifStudentsSel(prev => prev.includes(s.enrollment_no) ? prev.filter(x => x !== s.enrollment_no) : [...prev, s.enrollment_no])} />
+                            <span className="text-sm text-white/80">{s.name} <span className="text-white/40 font-mono text-xs">({s.enrollment_no})</span></span>
+                          </label>
+                        ))}
+                      </div>
+                      {notifStudentsSel.length > 0 && <p className="text-secondary/80 text-xs font-semibold mt-2">{notifStudentsSel.length} student(s) selected</p>}
+                    </div>
                   )}
                   <TextField label="Title (Optional)" value={notifTitle} onChange={e => setNotifTitle(e.target.value)} placeholder="e.g. Important Announcement" />
                   <div>
@@ -1668,7 +1704,7 @@ export function FranchiseDashboard() {
               <div className="bg-[#0f1c2e]/80 border border-white/10 rounded-2xl backdrop-blur-sm overflow-hidden flex flex-col">
                 <div className="p-6 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
                   <h3 className="font-bold text-lg flex items-center gap-2">
-                    <Bell className="h-5 w-5 text-secondary" /> Inbox
+                    <Bell className="h-5 w-5 text-secondary" /> Notifications
                     {unreadCount > 0 && <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">{unreadCount} New</span>}
                   </h3>
                   <button onClick={loadInbox} className="p-2 rounded-lg hover:bg-white/10 text-white/50 hover:text-white transition-colors"><RefreshCw className="h-4 w-4" /></button>
@@ -1718,6 +1754,51 @@ export function FranchiseDashboard() {
                     })
                   )}
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "profile" && (
+          <div className="space-y-6 animate-in fade-in duration-300 max-w-4xl">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              {/* Franchise details */}
+              <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
+                <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2"><UserCircle className="h-5 w-5 text-secondary" /> Franchise Details</h2>
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="h-16 w-16 rounded-full overflow-hidden border-2 border-secondary/40 bg-[#081b30] flex items-center justify-center flex-shrink-0">
+                    {profilePhoto ? <img src={profilePhoto} alt="Profile" className="h-full w-full object-cover" /> : <Building2 className="h-7 w-7 text-white/30" />}
+                  </div>
+                  <div>
+                    <p className="font-mono text-white/50 text-sm">{sessionStorage.getItem("rga_portal_center_id") || sessionStorage.getItem("rga_portal_login_id") || ""}</p>
+                    <button onClick={() => setProfileOpen(true)} className="text-xs font-semibold text-secondary/80 hover:text-secondary transition-colors mt-1">Change photo</button>
+                  </div>
+                </div>
+                <form onSubmit={handleProfDetailsSave} className="space-y-5">
+                  <TextField label="Franchise / Center Name" value={profDetails.name} onChange={e => setProfDetails({ ...profDetails, name: e.target.value })} required />
+                  <TextField label="Email" type="email" value={profDetails.email} onChange={e => setProfDetails({ ...profDetails, email: e.target.value })} placeholder="name@example.com" />
+                  <TextField label="WhatsApp Number" value={profDetails.whatsapp} onChange={e => setProfDetails({ ...profDetails, whatsapp: e.target.value })} placeholder="e.g. 9876543210" />
+                  <Alert type={profDetMsg.type} msg={profDetMsg.text} />
+                  <button type="submit" disabled={profDetSaving} className="w-full px-6 py-3 rounded-xl bg-secondary text-[#081b30] font-bold hover:bg-secondary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-secondary/20 disabled:opacity-60">
+                    {profDetSaving ? <span className="h-5 w-5 border-2 border-[#081b30]/40 border-t-[#081b30] rounded-full animate-spin" /> : <Save className="h-5 w-5" />}
+                    {profDetSaving ? "Saving..." : "Save Changes"}
+                  </button>
+                </form>
+              </div>
+
+              {/* Change password */}
+              <div className="bg-[#0f1c2e]/90 border border-white/10 rounded-2xl p-6 backdrop-blur-xl shadow-2xl">
+                <h2 className="text-xl font-bold tracking-tight mb-6 flex items-center gap-2"><KeyRound className="h-5 w-5 text-secondary" /> Change Password</h2>
+                <form onSubmit={handlePwChange} className="space-y-5">
+                  <TextField label="Current Password" type="password" value={pwForm.current} onChange={e => setPwForm({ ...pwForm, current: e.target.value })} required />
+                  <TextField label="New Password" type="password" value={pwForm.next} onChange={e => setPwForm({ ...pwForm, next: e.target.value })} required />
+                  <TextField label="Confirm New Password" type="password" value={pwForm.confirm} onChange={e => setPwForm({ ...pwForm, confirm: e.target.value })} required />
+                  <Alert type={pwFormMsg.type} msg={pwFormMsg.text} />
+                  <button type="submit" disabled={pwSaving} className="w-full px-6 py-3 rounded-xl bg-white/10 border border-white/10 text-white font-bold hover:bg-white/15 transition-all flex items-center justify-center gap-2 disabled:opacity-60">
+                    {pwSaving ? <span className="h-5 w-5 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <KeyRound className="h-5 w-5" />}
+                    {pwSaving ? "Updating..." : "Update Password"}
+                  </button>
+                </form>
               </div>
             </div>
           </div>
