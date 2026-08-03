@@ -363,8 +363,6 @@ app.get("/api/events.php", (req, res) => {
 app.post("/api/event_save.php", (req, res) => {
   if (!checkAdmin(req, res)) return;
   const body = req.body || {};
-  if (!body.subtitle || !body.description)
-    return res.status(400).json({ error: "Subtitle and description are required" });
   const events = readJson(EVENTS_FILE, []);
   const id = parseInt(body.id) || 0;
   let month = body.month || "", day = body.day || "";

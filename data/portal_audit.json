@@ -610,5 +610,14 @@
     "target": "BANGALORE (BANGALORE)",
     "detail": "Role: franchise",
     "created_at": "2026-08-03T04:30:32.085Z"
+  },
+  {
+    "id": 69,
+    "action": "student_created",
+    "actor_id": "RGA-NEW",
+    "actor_role": "admin",
+    "target": "adas (RGA-NEW-ADAS-03)",
+    "detail": "Level: Racer, Center: RGA-NEW",
+    "created_at": "2026-08-03T04:56:54.641Z"
   }
 ]

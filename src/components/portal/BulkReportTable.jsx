@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ClipboardList, Maximize2, Minimize2, Search, X } from "lucide-react";
+import { Check, ClipboardList, Maximize2, Search, X } from "lucide-react";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -133,12 +133,13 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
             className="w-full pl-9 pr-3 py-2 bg-white/5 border border-white/10 rounded-xl text-sm text-white placeholder-white/25 focus:outline-none focus:border-secondary/60" />
         </div>
       </div>
-      <button type="button" onClick={() => setFullscreen(f => !f)}
-        title={fullscreen ? "Exit fullscreen (Esc)" : "Open in fullscreen"}
-        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-sm font-semibold transition-all">
-        {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-        {fullscreen ? "Exit Fullscreen" : "Fullscreen"}
-      </button>
+      {!fullscreen && (
+        <button type="button" onClick={() => setFullscreen(true)}
+          title="Open in fullscreen"
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-sm font-semibold transition-all">
+          <Maximize2 className="h-4 w-4" /> Fullscreen
+        </button>
+      )}
     </div>
   );
 
@@ -228,6 +229,13 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
         Submit {includedCount} Report{includedCount !== 1 ? "s" : ""}
       </button>
       <span className="text-white/40 text-sm">{includedCount} of {students.length} students ticked</span>
+      {!fullscreen && (
+        <button type="button" onClick={() => setFullscreen(true)}
+          title="Open in fullscreen"
+          className="ml-auto flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white hover:border-white/25 text-sm font-semibold transition-all">
+          <Maximize2 className="h-4 w-4" /> Fullscreen
+        </button>
+      )}
     </div>
   );
 
@@ -246,7 +254,7 @@ export function BulkReportTable({ students = [], saving = false, onSubmit, alert
 
   if (fullscreen) {
     return (
-      <div className="fixed inset-0 z-[100] bg-[#081426] flex flex-col">
+      <div className="fixed inset-0 z-[9999] bg-[#081426] flex flex-col">
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 bg-[#0f1c2e]">
           <h2 className="text-white font-bold text-lg flex items-center gap-2">
             <ClipboardList className="h-5 w-5 text-secondary" /> Daily Class Report

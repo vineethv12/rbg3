@@ -181,5 +181,15 @@
     "role": "franchise",
     "center_id": "BANGALORE2",
     "created_at": "2026-08-03T04:23:32.353Z"
+  },
+  {
+    "login_id": "RGA-NEW-ADAS-03",
+    "name": "adas",
+    "email": "",
+    "role": "student",
+    "center_id": "RGA-NEW",
+    "password_hash": "4c09ce80c8f63dbc9d5299dfa7816fce7a74d1352ea029de33e8ea4baf49c1fd",
+    "plain_password": "123456",
+    "created_at": "2026-08-03T04:56:54.581Z"
   }
 ]

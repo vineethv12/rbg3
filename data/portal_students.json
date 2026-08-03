@@ -90,5 +90,28 @@
     "email": null,
     "notes": "",
     "created_at": "2026-07-21T14:15:00.576Z"
+  },
+  {
+    "enrollment_no": "RGA-NEW-ADAS-03",
+    "name": "adas",
+    "center_id": "RGA-NEW",
+    "level": "Racer",
+    "status": "active",
+    "reg_no": "adsad",
+    "join_date": "2026-08-03",
+    "dob": "2022-06-16",
+    "father_name": "adsas",
+    "mother_contact": "dsad",
+    "mobile": "3242343343",
+    "anniversary": null,
+    "photo": null,
+    "address": "asd",
+    "blood_group": "",
+    "gender": "Female",
+    "parent_name": "",
+    "parent_contact": "",
+    "email": null,
+    "notes": "",
+    "created_at": "2026-08-03T04:56:54.440Z"
   }
 ]
