@@ -2171,14 +2171,19 @@ app.delete("/api/portal_event_regs.php", (req, res) => {
   if (idx === -1) return res.status(404).json({ error: "Submission not found" });
   const rec = regs[idx];
 
-  if (req.body.row_index !== undefined && req.body.row_index !== null) {
-    const ri = parseInt(req.body.row_index);
-    if (!Array.isArray(rec.rows) || isNaN(ri) || ri < 0 || ri >= rec.rows.length)
-      return res.status(400).json({ error: "Invalid row_index" });
-    rec.rows.splice(ri, 1);
+  const rowIndexes = Array.isArray(req.body.row_indexes)
+    ? req.body.row_indexes.map(x => parseInt(x)).filter(x => !isNaN(x))
+    : (req.body.row_index !== undefined && req.body.row_index !== null)
+      ? [parseInt(req.body.row_index)].filter(x => !isNaN(x))
+      : null;
+  if (rowIndexes) {
+    if (!Array.isArray(rec.rows) || !rowIndexes.length || rowIndexes.some(ri => ri < 0 || ri >= rec.rows.length))
+      return res.status(400).json({ error: "Invalid row index(es)" });
+    const uniq = [...new Set(rowIndexes)].sort((a, b) => b - a);
+    for (const ri of uniq) rec.rows.splice(ri, 1);
     rec.count = rec.rows.length;
     writeJson(PORTAL_EVENT_REGS_FILE, regs);
-    auditLog("event_reg_row_deleted", claims.role === "admin" ? "admin" : claims.center_id, claims.role, `"${rec.event_name}" (ID: ${id})`, `Row ${ri + 1} removed · ${rec.count} remaining`);
+    auditLog("event_reg_row_deleted", claims.role === "admin" ? "admin" : claims.center_id, claims.role, `"${rec.event_name}" (ID: ${id})`, `${uniq.length} row(s) removed · ${rec.count} remaining`);
     return res.json({ success: true, count: rec.count });
   }
   regs.splice(idx, 1);

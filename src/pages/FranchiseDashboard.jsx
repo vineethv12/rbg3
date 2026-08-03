@@ -664,17 +664,17 @@ export function FranchiseDashboard() {
       URL.revokeObjectURL(url);
     } catch (err) { setEvMsg({ type: "error", text: err.message }); }
   }
-  async function handleEventRowDelete(regId, rowIndex) {
-    if (!window.confirm("Delete this registration entry?")) return;
-    setEvRowDeleting({ regId, rowIndex });
+  async function handleEventRowsDelete(regId, indexes) {
+    setEvRowDeleting(regId);
     try {
       await apiFetch("portal_event_regs.php", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: regId, row_index: rowIndex }),
+        body: JSON.stringify({ id: regId, row_indexes: indexes }),
       });
+      const drop = new Set(indexes);
       setEvRegs(prev => prev.map(r => r.id === regId
-        ? { ...r, rows: r.rows.filter((_, i) => i !== rowIndex), count: r.count - 1 }
+        ? { ...r, rows: r.rows.filter((_, i) => !drop.has(i)), count: r.count - indexes.length }
         : r));
     } catch (err) { setEvMsg({ type: "error", text: "Delete failed: " + err.message }); }
     finally { setEvRowDeleting(null); }
@@ -1619,8 +1619,8 @@ export function FranchiseDashboard() {
                       {evExpanded === r.id && r.headers && (
                         <div className="border-t border-white/10 overflow-x-auto max-h-80 overflow-y-auto">
                           <EventRegTable reg={r}
-                            onDeleteRow={ri => handleEventRowDelete(r.id, ri)}
-                            deletingRow={evRowDeleting && evRowDeleting.regId === r.id ? evRowDeleting.rowIndex : null} />
+                            onDeleteRows={idxs => handleEventRowsDelete(r.id, idxs)}
+                            deleting={evRowDeleting === r.id} />
                         </div>
                       )}
                     </div>
@@ -1633,8 +1633,8 @@ export function FranchiseDashboard() {
               <EventRegFullscreen
                 reg={evRegs.find(r => r.id === evFullId)}
                 onClose={() => setEvFullId(null)}
-                onDeleteRow={ri => handleEventRowDelete(evFullId, ri)}
-                deletingRow={evRowDeleting && evRowDeleting.regId === evFullId ? evRowDeleting.rowIndex : null} />
+                onDeleteRows={idxs => handleEventRowsDelete(evFullId, idxs)}
+                deleting={evRowDeleting === evFullId} />
             )}
           </div>
         )}

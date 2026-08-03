@@ -853,5 +853,23 @@
     "target": "asd (ASD-01)",
     "detail": "Level: Flyer, Center: KANNUR",
     "created_at": "2026-08-03T06:42:28.811Z"
+  },
+  {
+    "id": 96,
+    "action": "event_reg_row_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "\"NLC 2026 Test\" (ID: 1)",
+    "detail": "Row 1 removed · 0 remaining",
+    "created_at": "2026-08-03T06:53:23.027Z"
+  },
+  {
+    "id": 97,
+    "action": "event_regs_deleted",
+    "actor_id": "admin",
+    "actor_role": "admin",
+    "target": "\"NLC 2026 Test\" (ID: 1)",
+    "detail": "Center: KANNUR",
+    "created_at": "2026-08-03T06:55:52.885Z"
   }
 ]
